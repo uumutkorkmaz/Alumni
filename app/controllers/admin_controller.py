@@ -13,8 +13,10 @@ from app.models import registration as registration_model
 from app.models import user as user_model
 from app.models.application import ApplicationUpdate
 from app.models import geo
-from app.services import geocoding, mailer, notifications
+from app.models import ai as ai_model
+from app.services import ai, assistant, geocoding, mailer, notifications
 from app.views.admin_view import (
+    render_admin_ai,
     render_admin_audit,
     render_admin_mail,
     render_admin_map,
@@ -65,6 +67,9 @@ class AdminController:
         r("/map", self.map, methods=["GET"])
         r("/map/locate", self.locate_places, methods=["POST"])
         r("/map/retry", self.retry_places, methods=["POST"])
+        r("/ai", self.ai_page, methods=["GET"])
+        r("/ai/test", self.ai_test, methods=["POST"])
+        r("/ai/clear-cache", self.ai_clear_cache, methods=["POST"])
 
     # ------------------------------------------------------------------ pages
     def overview(self, done: str = "", error: str = "") -> HTMLResponse:
@@ -104,6 +109,32 @@ class AdminController:
         if not ok:
             return _back(back, error="The mail was not sent; the reason is in the list below.")
         return _back(back, done=f"Test mail sent to {to}." + (" (redirected)" if mailer.status()["redirect"] else ""))
+
+    def ai_page(self, done: str = "", error: str = "") -> HTMLResponse:
+        return HTMLResponse(render_admin_ai(ai.settings() | {"enabled": ai.enabled()}, ai_model.usage_summary(),
+                                            registration_model.pending_count(), done=done, error=error))
+
+    def ai_test(self, prompt: str = Form("")) -> HTMLResponse:
+        """One test question to the AI service; the answer is shown on the page (ddd.md 4.1.11)."""
+        user = policy.actor()
+        prompt = prompt.strip()[:600]
+        reply, error = "", ""
+        if not prompt:
+            error = "Write a question."
+        else:
+            try:
+                reply = assistant.admin_test(user, prompt)
+            except ai.AIError as failure:
+                error = failure.message
+        admin_model.audit(user, "ai_test", "ai", None, "answered" if reply else f"failed: {error}"[:200])
+        return HTMLResponse(render_admin_ai(ai.settings() | {"enabled": ai.enabled()}, ai_model.usage_summary(),
+                                            registration_model.pending_count(), prompt, reply,
+                                            done="The AI service answered." if reply else "", error=error))
+
+    def ai_clear_cache(self) -> RedirectResponse:
+        removed = ai_model.clear_cache()
+        admin_model.audit(policy.actor(), "ai_cache_clear", "ai", None, f"{removed} answers")
+        return _back("/admin/ai", done=f"The cache was cleared ({removed} answers).")
 
     def map(self, done: str = "", error: str = "") -> HTMLResponse:
         return HTMLResponse(render_admin_map(geocoding.settings(), geo.all_places(), geo.map_data(), geocoding.queued(),

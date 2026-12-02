@@ -11,6 +11,7 @@ from app.controllers.language_controller import LanguageController
 from app.controllers.verify_controller import VerifyController
 from app.controllers.password_reset_controller import PasswordResetController
 from app.controllers.map_controller import MapController
+from app.controllers.ai_controller import AIController
 from app.controllers.admin_controller import AdminController
 from app.controllers.admin_registration_controller import AdminRegistrationController
 from app.controllers.api_account_controller import ApiAccountController
@@ -132,6 +133,7 @@ app.include_router(LanguageController().router)
 app.include_router(VerifyController().router)
 app.include_router(PasswordResetController().router)
 app.include_router(MapController().router)
+app.include_router(AIController().router)
 
 if os.environ.get("DEV_LOGIN") == "1":
     # TEMPORARY: one-click login as each role's test account, only when DEV_LOGIN=1 in .env (ddd.md 4.1.4).

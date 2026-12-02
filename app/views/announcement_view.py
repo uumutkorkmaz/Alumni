@@ -4,6 +4,7 @@ from datetime import date
 
 from app import policy
 from app.auth import me
+from app.views import ai_view
 from app.views.layout import (
     back_link,
     button,
@@ -82,12 +83,13 @@ def render_announcement_detail(announcement: dict) -> str:
         escape(a['title']),
         "",
         (button("Edit", f"/announcements/{a['id']}/edit", "primary") if policy.can_edit_announcement(a) else "")
+        + ai_view.announcement_translate(a["id"])
         + button("All announcements", "/announcements"),
         meta=f'<span>By {escape(a["author"])}</span><span class="mono">{a["created_at"]}</span>',
         size="compact",
     )}
     <article class="card card-featured" data-reveal>
-      <p class="content prose">{escape(a['content'])}</p>
+      <p class="content prose" id="announcement-text">{escape(a['content'])}</p>
     </article>
     {back_link("/announcements", "Back to announcements")}
     """

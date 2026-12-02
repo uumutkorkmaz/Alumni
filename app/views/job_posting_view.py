@@ -3,6 +3,7 @@ from html import escape
 
 from app import policy
 from app.auth import me
+from app.views import ai_view
 from app.models.user import POSTER_ROLES
 from app.views.layout import (
     alert,
@@ -178,7 +179,7 @@ def render_job_posting_detail(
         apply_form = f"""
       <form class="form-grid" method="post" action="/job-postings/{posting['id']}/apply" enctype="multipart/form-data">
         <div class="field full"><span class="label-like">Applicant</span><p class="fixed-value">{escape(me()["name"])} (you)</p></div>
-        <div class="field full"><label for="cover_letter">Cover letter (optional)</label>
+        <div class="field full"><div class="label-row"><label for="cover_letter">Cover letter (optional)</label>{ai_view.cover_letter_button(posting['id'])}</div>
           <textarea id="cover_letter" name="cover_letter" rows="4"></textarea></div>
         {_cv_choice(cv)}
         <div class="form-actions"><button type="submit" class="btn btn-primary">Send application</button></div>
@@ -206,10 +207,10 @@ def render_job_posting_detail(
       <div class="detail-main">
         <section class="card card-featured" data-reveal>
           <h2>About the role</h2>
-          <p class="content">{escape(posting['description']) if posting['description'] else NO_DESCRIPTION}</p>
+          <p class="content" id="posting-text">{escape(posting['description']) if posting['description'] else NO_DESCRIPTION}</p>
         </section>
 
-        {section_head("Applicants", plural(len(applications), "application"))}
+        <div id="applicants">{section_head("Applicants", plural(len(applications), "application"))}</div>
         <div class="table-wrap" data-reveal>
           <table>
             <thead><tr><th>Applicant</th><th>Status</th><th>Cover letter</th><th>CV</th><th>Applied</th></tr></thead>
@@ -228,6 +229,8 @@ def render_job_posting_detail(
             <dt>Created</dt><dd class="mono">{posting['created_at']}</dd>
           </dl>
         </section>
+        {ai_view.posting_tools(posting, is_open(posting) and policy.can_apply(), sees_cvs,
+                               any(a["status"] != "withdrawn" for a in applications))}
         <section class="card card-featured" id="apply" data-reveal>
           <h2>Apply</h2>
           {apply_form}
@@ -307,7 +310,7 @@ def _posting_form(action: str, users: list[dict], values: dict | None = None, ed
         <select id="employment_type" name="employment_type" required>{type_options}</select></div>
       {owner_field}
       <p class="muted small-note">Fill in <b>at least one</b> of Description and Application URL. You may fill in both.</p>
-      <div class="field full"><label for="description">Description (optional if an application URL is given)</label>
+      <div class="field full"><div class="label-row"><label for="description">Description (optional if an application URL is given)</label>{ai_view.description_button()}</div>
         <textarea id="description" name="description">{value('description')}</textarea></div>
       <div class="field"><label for="application_url">Application URL (optional if a description is given)</label>
         <input id="application_url" type="url" name="application_url" value="{value('application_url')}" maxlength="500" placeholder="https://" /></div>

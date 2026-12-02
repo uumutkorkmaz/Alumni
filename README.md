@@ -24,6 +24,7 @@ A backend system to track Management Information Systems (MIS) graduates, built 
 - [Architecture: layers](#architecture-layers) (middleware, controllers, models, database, services, views; one request step by step)
 - [Outbound services: Mailing](#outbound-services-mailing) (which emails, email verification, Mailtrap settings)
 - [Outbound services: Maps (OpenStreetMap)](#outbound-services-maps-openstreetmap) (the map of graduates and postings, geocoding)
+- [Outbound services: AI assistant](#outbound-services-ai-assistant) (the career assistant at the bottom right, CV match, drafts, translation, summaries; Groq free tier)
 - [Project Architecture (MVC)](#project-architecture-mvc)
 - [Troubleshooting](#troubleshooting)
 - [Progress](#progress)
@@ -86,6 +87,7 @@ Configuration and secrets (database user, password, ports) are not hard-coded in
 | `SESSION_COOKIE_SECURE` | `api` | `1` sends the session cookie only over HTTPS; keep `0` on `http://localhost`. |
 | `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM`, `MAIL_REDIRECT_TO` | `api` | Outbound email over SMTP (Mailtrap); empty `MAIL_HOST` = only logged. Secrets stay in `.env`. See [Outbound services: Mailing](#outbound-services-mailing). |
 | `APP_BASE_URL` | `api` | Where links in emails point; default `http://localhost:8000`. |
+| `AI_PROVIDER`, `AI_API_KEY`, `AI_MODEL`, `AI_FALLBACK_MODEL`, `AI_BASE_URL`, `AI_DAILY_LIMIT` | `api` | The AI assistant (Groq free tier); empty `AI_API_KEY` = off. The key stays in `.env`. See [Outbound services: AI assistant](#outbound-services-ai-assistant). |
 | `DEV_LOGIN` | `api` | **Temporary.** `1` shows one-click test logins on `/login` ([Admin panel](#test-accounts-and-one-click-login-temporary)). Default `0`; never `1` where others can reach the app. |
 
 > If you add a new variable, add it to both `.env` and `.env.example`. Never commit `.env`.
@@ -463,6 +465,7 @@ error: sqlalchemy.exc.OperationalError: (psycopg2.OperationalError) could not tr
 | Sessions | Every open session; end one. |
 | Mail | The mail settings (password hidden), **send a test mail**, the latest mails and their result ([Outbound services](#outbound-services-mailing)). |
 | Map | The OpenStreetMap service: located places, locate the missing ones ([Maps](#outbound-services-maps-openstreetmap)). |
+| AI | The AI service: settings (key hidden), use per feature, a test question, clear the cache ([AI assistant](#outbound-services-ai-assistant)). |
 | Audit log | Every change made in the panel: who, what, when. |
 
 The same through the API (`ApiAdmin` tag): `GET /api/admin/overview`, `GET /api/admin/users?role=&status=&q=`, `PATCH /api/admin/users/{id}` with `{"role": ...}` and/or `{"status": "suspended" | "active"}`, `DELETE /api/admin/users/{id}`, `GET /api/admin/sessions`, `DELETE /api/admin/sessions/{id}`, `GET /api/admin/audit`.
@@ -510,14 +513,14 @@ The app is built in **layers**. A request goes in from the top; each layer does 
  ├─────────────────────────────────────────────────────────────────────────────┤
  │ 3. Models          the data rules, SQL / ORM, migrations                     │  app/models/, migrations/
  ├───────────────────────────────────┬─────────────────────────────────────────┤
- │ 4. Database        PostgreSQL 16  │ 5. Services   mailer · geocoding       │  app/services/
+ │ 4. Database        PostgreSQL 16  │ 5. Services   mailer · geocoding · ai  │  app/services/
  └───────────────────────────────────┴───────────────────┬─────────────────────┘
-                                                          │  SMTP (STARTTLS)
+                                                          │  SMTP · HTTPS
                                                           ▼
-                     OUTBOUND SERVICES: Mailing (Mailtrap SMTP) · Maps (OpenStreetMap Nominatim)
+                     OUTBOUND SERVICES: Mailing (Mailtrap SMTP) · Maps (OpenStreetMap Nominatim) · AI (Groq)
                                                           │
                                                           ▼
-                                  the person's inbox · coordinates for the map
+                                  the person's inbox · coordinates for the map · AI answers
                                    ▲
                                    │  HTML page (TR / EN) or JSON
  ┌─────────────────────────────────────────────────────────────────────────────┐
@@ -530,8 +533,8 @@ The app is built in **layers**. A request goes in from the top; each layer does 
 | **1. Middleware** | `app/middleware/` | Runs around every request: picks the language, writes the log line, turns crashes into a 500 page with an error id, answers unknown addresses with 404, finds the signed-in user and checks the role rules (401 / 403). | `auth.py` sends a guest from `/me` to `/login?next=/me`. |
 | **2. Controllers** | `app/controllers/`, `app/policy.py` | One class per resource and kind (HTML or API). Reads the form or the JSON, asks `policy.py` what this person may do, calls the model, picks the view or the JSON answer. | `AccountController.change_password` |
 | **3. Models** | `app/models/`, `migrations/` | The data and its rules: SQLAlchemy ORM classes for the tables (Alembic migrations create them), the queries, and the rules that hold whoever calls them (a student cannot publish; an application is made once). After a change that someone must hear about, the model asks the service layer to tell them. | `application.update_application` saves the new status, then calls the notification service. |
-| **4. Database** | PostgreSQL 16 (Docker) | Fourteen tables; constraints keep the data right even if code makes a mistake. | `ck_users_role`, `uq_applications_user_id_job_posting_id` |
-| **5. Services** | `app/services/` | Work that goes **out** of the app. `notifications.py` decides which mail goes to whom and writes it; `mailer.py` sends it over SMTP on a background thread; `geocoding.py` asks OpenStreetMap where a place is, once per place, one request a second. | `notifications.application_status(...)`, `geocoding.enqueue([...])` |
+| **4. Database** | PostgreSQL 16 (Docker) | Sixteen tables; constraints keep the data right even if code makes a mistake. | `ck_users_role`, `uq_applications_user_id_job_posting_id` |
+| **5. Services** | `app/services/` | Work that goes **out** of the app. `notifications.py` decides which mail goes to whom and writes it; `mailer.py` sends it over SMTP on a background thread; `geocoding.py` asks OpenStreetMap where a place is, once per place, one request a second; `ai.py` asks the language model and `assistant.py` builds the six AI features (without personal data). | `notifications.application_status(...)`, `geocoding.enqueue([...])` |
 | **6. Views** | `app/views/`, `app/static/`, `app/i18n.py` | Build the HTML pages from Python strings with one shared layout and design system ([DESIGN.md](DESIGN.md)); every page is translated into the chosen language. The JSON answer is the "view" of the API. | `render_me_profile(...)` |
 
 **One request, layer by layer:** a poster sets an application to *interview* on `/me/postings`:
@@ -620,6 +623,45 @@ The second outside service (task 6, *"pick another service to integrate your app
 
 Command line: `docker compose exec api python -m app.cli geocode` locates every missing place now (one a second); `python -m app.cli demo-careers` gives the made-up seed graduates (`@example.*` addresses) a city, company and job title, so the map has something to show (real accounts are never touched).
 
+## Outbound services: AI assistant
+
+A third outside service: a **large language model** that helps students, graduates and the people who publish postings ([ddd.md 4.1.11](ddd.md#4111-ai-assistant)). The provider is **[Groq](https://console.groq.com)**, used on its **free tier**: the account has **no payment method**, so it can never be charged; when the free limit is reached the service answers *"busy, try again in a minute"*. The model is `openai/gpt-oss-120b` (open weights, fast, good in Turkish). The client (`app/services/ai.py`) speaks the OpenAI-compatible chat API, so another provider (Google Gemini's free tier, or any compatible one) is one line in `.env`.
+
+| Feature | Where | Who |
+| --- | --- | --- |
+| **Career assistant (chat)** | The round button at the **bottom right** of every page | Everyone signed in. Knows the site's pages and the open postings, and answers about jobs, internships, CVs and interviews with links like `/job-postings/9`. |
+| **CV and posting match** | Job posting page → *AI assistant* card → *Check my fit* | Students and graduates: a 0–100 fit score, strengths, gaps and what to do before applying, from the career profile and the text of the CV (PDF). |
+| **Cover letter draft** | Job posting page → apply form → *Draft it with AI* | Students and graduates: fills the cover letter box with a draft from their own profile; they edit it before sending. |
+| **Translation** | Job posting and announcement pages → *Translate* | Everyone signed in: into the page's language (TR or EN), with *Show the original*. |
+| **Posting description draft** | Add or edit a job posting → *Draft the description with AI* | Graduates, academics, staff and admins: a description from the title, company, city and type. |
+| **Summary of the applications** | Job posting page → *Summarize the applications* | The posting's poster, staff and admins: an overview, each candidate's fit, strengths and interview questions. |
+
+**Personal, by role and career stage.** The assistant does not answer everyone the same way:
+
+- **Who is asking.** A student gets internships, part-time work and help with the CV and profile; a graduate gets advice fitted to their years of experience; an academic or staff member is never offered postings as a candidate, but gets help writing postings and announcements, guiding students and reading the numbers about graduates (top companies, job titles, cities: counts only, no names); an admin gets help with the panel. The greeting and the suggested questions change with the role too.
+- **Which postings suit whom is decided by rules, not by the AI** (`app/models/ai.py`): each posting gets a level from its title and type (*entry*: internship, junior, assistant; *mid*; *experienced*: specialist, senior, lead, manager, consultant…), and each person a career stage (student; graduate with under 1, 1–3 or 3+ years of work, where internships, volunteering and projects count half). The AI receives the postings already split into *suit you*, *possible but a stretch* and *do not suit your level*, and may recommend only the first two. So a student is never sent to a *Specialist* role; a CV match against such a posting is capped at 35 and shows *this posting does not suit your current career stage*.
+- **The CV is read.** The chat, the fit check and the cover letter use the text of the CV on the profile (`/me/profile`) as well as the career profile. Under every fit check and draft the page says what it was built from (*your career profile and your CV: file.pdf*), whether the CV could not be read, or that there is no CV, and what the profile still misses. *Can you review my CV?* comments on the CV's real content.
+
+**Rules kept in the code.**
+
+- **Privacy.** No **name, email address, phone number or link** is sent. Profiles go as role, department, years, skills and experience. A CV's text has emails, phones, links and the person's name taken out (`scrub`). The application summary sends *Candidate 1, 2, …*, and the names are put back on our side. The chat history stays in the browser tab, per person, and is not stored on the server.
+- **Free quota.** Each person has **`AI_DAILY_LIMIT` requests a day** (40). Answers that can be reused (fit checks, translations, summaries) are kept in `ai_cache` while their texts stay the same; a cached answer costs nothing and does not count. A reasoning model is asked to think little (`reasoning_effort: low`).
+- **Only a suggestion.** Every answer is marked *AI suggestion: check it before you use it*. Nothing is saved or sent on the person's behalf: a draft goes into the form and the person decides.
+- **Failures** (no key, the free limit, a network error, a timeout after 40 s) become a short message on the page in the chosen language, never an error page.
+
+**Admin panel → AI** (`/admin/ai`): the settings (the key never shown), use per feature (today, all time, from the cache, failed), a test question, and *Clear the cache*.
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `AI_PROVIDER` | `groq` | `groq` or `gemini` (or any other, with `AI_BASE_URL`). |
+| `AI_API_KEY` | *(empty)* | The provider's key. **Secret: only in `.env`.** Empty = the assistant and its buttons are hidden. |
+| `AI_MODEL` | `openai/gpt-oss-120b` | The model. |
+| `AI_BASE_URL` | *(the provider's)* | The chat completions address, for another provider. |
+| `AI_FALLBACK_MODEL` | `openai/gpt-oss-20b` | A second free model, tried once when the first one's per-minute limit is reached. |
+| `AI_DAILY_LIMIT` | `40` | Requests per person per day. |
+
+API (signed in; `ApiAI` tag in Swagger): `GET /api/ai/status`, `POST /api/ai/chat` (`{"messages": [...]}`), `POST /api/ai/match/{posting_id}`, `POST /api/ai/cover-letter/{posting_id}`, `POST /api/ai/translate` (`{"kind": "posting" | "announcement", "id": ...}`), `POST /api/ai/posting-draft`, `POST /api/ai/summary/{posting_id}`.
+
 ## Project Architecture (MVC)
 
 The project follows the **Model–View–Controller (MVC)** pattern, split into dedicated files/folders under `app/`, with middleware around every request:
@@ -634,7 +676,7 @@ AlumniTrackingSystem/
 │   ├── policy.py                                # Who may do what: used by controllers and views (ddd.md 4.1.3)
 │   ├── devlogin.py                              # TEMPORARY: test accounts and one-click login (DEV_LOGIN=1)
 │   ├── static/logo-mark.svg                     # The logo mark: the gate and the cap (brand.md §3)
-│   ├── services/                                # Service layer (outbound): notifications.py, mailer.py (SMTP), geocoding.py (OpenStreetMap)
+│   ├── services/                                # Service layer (outbound): notifications.py, mailer.py (SMTP), geocoding.py (OpenStreetMap), ai.py (Groq), assistant.py (the AI features)
 │   ├── i18n.py                                  # TR / EN: translates each finished page into the chosen language
 │   ├── i18n_catalog.py                          # The translations (English <-> Turkish)
 │   ├── cli.py                                   # python -m app.cli create-admin (admins cannot register)
@@ -647,6 +689,7 @@ AlumniTrackingSystem/
 │   │   ├── api_auth_controller.py               # ApiAuthController -> /api/login, /api/logout, /api/me
 │   │   ├── admin_controller.py                  # AdminController -> the admin panel under /admin (incl. /admin/mail)
 │   │   ├── map_controller.py                    # MapController -> /map, /api/map
+│   │   ├── ai_controller.py                     # AIController -> /api/ai/... (the AI assistant's endpoints)
 │   │   ├── verify_controller.py                 # VerifyController -> /verify-email (the link in the mail, send again)
 │   │   ├── password_reset_controller.py         # PasswordResetController -> /forgot-password, /reset-password
 │   │   ├── account_controller.py                # AccountController -> the person's own pages under /me
@@ -682,6 +725,7 @@ AlumniTrackingSystem/
 │   │   ├── admin.py                             # Admin panel data: counts, role and status changes, sessions, audit log
 │   │   ├── account.py                           # The signed-in person's own data (/me): profile, password, sessions, own rows
 │   │   ├── geo.py                               # The map's data and the geo_places cache
+│   │   ├── ai.py                                # AI usage log, answer cache, prompt context without personal data
 │   │   ├── verification.py                      # Email tokens: verify the email, reset the password
 │   │   ├── saved_posting.py                     # SavedPosting ORM model (the saved_postings table)
 │   │   ├── profile.py                           # Public profile sections (experience, education, certificates) and CVs
@@ -695,7 +739,8 @@ AlumniTrackingSystem/
 │   │   ├── user_view.py                         # HTML for user list/detail/edit pages
 │   │   ├── register_view.py                     # HTML for /register (Turkish) and its page script
 │   │   ├── login_view.py                        # HTML for /login (Turkish)
-│   │   ├── map_view.py                          # HTML and Leaflet script for /map
+│   │   ├── map_view.py                          # HTML and MapLibre script for /map
+│   │   ├── ai_view.py                           # The chat at the bottom right and the AI buttons on the pages
 │   │   ├── password_reset_view.py               # HTML for /forgot-password and /reset-password
 │   │   ├── admin_view.py                        # HTML for the admin panel
 │   │   ├── account_view.py                      # HTML for the /me pages
@@ -775,6 +820,7 @@ Work in progress: built incrementally week by week.
 | --- | --- |
 | **User roles** (`student`, `alumni`, `academic`, `staff`, `admin`) | **Built**: migration `0005`, role rules in the models (who may publish, post, apply), role badges and lists on the pages ([ddd.md §4.1.1](ddd.md#411-roles-and-permissions)). The permission table is enforced since the login task ([Authentication and authorization](#authentication-and-authorization)). |
 | **Registration** | **Built** ([ddd.md §4.1.2](ddd.md#412-registration), migration `0006`): students sign up with their `@ogr.iu.edu.tr` address, academic and administrative staff with an `@istanbul.edu.tr` address, graduates with any email; everyone uploads a document and an admin approves the account at `/admin/registrations`. The first admin: `docker compose exec api python -m app.cli create-admin --name "..." --email ...`. |
+| **AI assistant** | **Built** ([ddd.md §4.1.11](ddd.md#4111-ai-assistant), migration `0015`): Groq free tier; the career assistant at the bottom right, CV and posting match, cover letter and posting description drafts, translation, summary of applications; daily limit, cache, no personal data sent; admin AI part. |
 | **Map (OpenStreetMap)** | **Built** ([ddd.md §4.1.10](ddd.md#4110-map-openstreetmap), migration `0014`): task 6, a second outside service; `/map` with graduates and open postings by city, geocoding cached in `geo_places`, admin Map part. |
 | **Mailing, email verification, password reset** | **Built** ([ddd.md §4.1.9](ddd.md#419-email-verification-and-mailing), migrations `0012`, `0013`): Mailtrap integrated; verification link, decision, application, password reset and password changed emails; mail test in the admin panel; README [layers](#architecture-layers) and [outbound services](#outbound-services-mailing). |
 | **Rejected registrations** | **Built** ([ddd.md §4.1.2](ddd.md#412-registration), migration `0011`): a status page after signing in, applying again (3 times at most), deletion after 30 days. |

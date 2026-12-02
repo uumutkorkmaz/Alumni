@@ -300,6 +300,7 @@ def render_page(
     <html lang> follows it, so upper-case labels write İ in Turkish.
     `full_width` is HTML placed edge to edge between the navbar and the page container (the home film)."""
     from app import i18n
+    from app.views.ai_view import widget
 
     width = " narrow" if narrow else " wide" if wide else ""  # wide: pages with a side menu (admin, /me)
     page_title = "Alumni Tracking System" if title == "Home" else f"{escape(title)} · Alumni Tracking"
@@ -325,6 +326,7 @@ def render_page(
     <nav class="footer-links" aria-label="Footer"><a href="/about">About</a><a href="/docs">API Docs</a></nav>
     <span>İstanbul Üniversitesi &middot; İktisat Fakültesi &middot; Yönetim Bilişim Sistemleri</span>
   </footer>
+  {widget()}
   {SCRIPT}
 </body>
 </html>""")

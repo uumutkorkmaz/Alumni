@@ -33,6 +33,13 @@ services:
       GEOCODER_ENABLED: ${GEOCODER_ENABLED:-1}
       GEOCODER_URL: ${GEOCODER_URL:-https://nominatim.openstreetmap.org/search}
       GEOCODER_USER_AGENT: ${GEOCODER_USER_AGENT:-AlumniTrackingSystem/1.0 (university course project)}
+      # AI assistant (README: Outbound services -> AI). Empty AI_API_KEY = the assistant is off.
+      AI_PROVIDER: ${AI_PROVIDER:-groq}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_MODEL: ${AI_MODEL:-openai/gpt-oss-120b}
+      AI_FALLBACK_MODEL: ${AI_FALLBACK_MODEL:-openai/gpt-oss-20b}
+      AI_BASE_URL: ${AI_BASE_URL:-}
+      AI_DAILY_LIMIT: ${AI_DAILY_LIMIT:-40}
       SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-0}
       DEV_LOGIN: ${DEV_LOGIN:-0}
 

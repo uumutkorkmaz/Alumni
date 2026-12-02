@@ -15,6 +15,7 @@ TABS = [
     ("audit", "/admin/audit", "Audit log"),
     ("mail", "/admin/mail", "Mail"),
     ("map", "/admin/map", "Map"),
+    ("ai", "/admin/ai", "AI"),
 ]
 STATUS_BADGE = {"active": "ok", "pending": "s-under_review", "rejected": "off", "suspended": "s-interview"}
 APPLICATION_STATUSES = ["submitted", "under_review", "interview", "accepted", "rejected", "withdrawn"]
@@ -354,4 +355,64 @@ def render_admin_map(status: dict, places: list[dict], data: dict, queued: int, 
     """
     return admin_shell("map", "Map <em>service</em>",
                        "The OpenStreetMap service that turns city names into points on the map.",
+                       content, pending, done, error)
+
+# --------------------------------------------------------------------------- AI assistant (ddd.md 4.1.11)
+FEATURE_LABELS = {"chat": "Chat assistant", "match": "CV and posting match", "cover_letter": "Cover letter draft",
+                  "translate": "Translation", "posting_draft": "Posting description draft",
+                  "summary": "Summary of applications", "admin_test": "Admin test"}
+
+
+def render_admin_ai(status: dict, usage: dict, pending: int, prompt: str = "", reply: str = "",
+                    done: str = "", error: str = "") -> str:
+    """The AI service: its settings (the key never shown), the use per feature, a test question, the cache."""
+    rows = [
+        ("Assistant", '<span class="badge ok">on</span>' if status["enabled"]
+         else '<span class="badge off">off: AI_API_KEY is empty</span>'),
+        ("Provider", f'<span class="mono">{escape(status["provider"])}</span> (free tier, no payment method)'),
+        ("Model", f'<span class="mono">{escape(status["model"])}</span>'),
+        ("Key", "set (hidden)" if status["key_set"] else '<span class="muted">not set</span>'),
+        ("Daily limit", f'{status["daily_limit"]} requests per person'),
+        ("People today", str(usage["people_today"])),
+        ("Answers in the cache", str(usage["cached_answers"])),
+    ]
+    dl = "".join(f"<dt>{k}</dt><dd>{v}</dd>" for k, v in rows)
+    table = "".join(
+        f'<tr><td>{FEATURE_LABELS.get(f["feature"], escape(f["feature"]))}</td><td class="num">{f["today"]}</td>'
+        f'<td class="num">{f["calls"]}</td><td class="num">{f["cached"]}</td><td class="num">{f["failed"]}</td></tr>'
+        for f in usage["features"]
+    ) or '<tr><td class="empty" colspan="5">Nobody has used the assistant yet.</td></tr>'
+    answer = (f'<div class="ai-out"><p style="white-space:pre-wrap">{escape(reply)}</p>'
+              '<p class="ai-note">AI suggestion: check it before you use it.</p></div>') if reply else ""
+    disabled = "" if status["enabled"] else " disabled"
+    content = f"""
+    <div class="admin-two">
+      <section class="card" data-reveal>
+        <div class="card-head"><h2>Settings</h2><span class="label-mono">from .env</span></div>
+        <dl class="dl">{dl}</dl>
+        <p class="hint" style="margin-top:14px">Change them in .env, then run docker compose up -d api. The key is never shown here.</p>
+      </section>
+      <section class="card" data-reveal>
+        <div class="card-head"><h2>Ask a test question</h2><span class="label-mono">counts as one request</span></div>
+        <form method="post" action="/admin/ai/test" class="form-grid">
+          <div class="field full"><label for="prompt">Question</label>
+            <textarea id="prompt" name="prompt" rows="3" maxlength="600" required>{escape(prompt)}</textarea></div>
+          <div class="form-actions"><button type="submit" class="btn btn-primary"{disabled}>Ask</button></div>
+        </form>
+        {answer}
+      </section>
+    </div>
+    <div class="me-gap">{section_head("Use per feature", "requests that reached the AI service")}</div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Feature</th><th>Today</th><th>All time</th><th>From the cache</th><th>Failed</th></tr></thead>
+        <tbody>{table}</tbody>
+      </table>
+    </div>
+    <div class="me-gap">{_form("/admin/ai/clear-cache", '<button type="submit" class="btn btn-ghost">Clear the cache</button>',
+                               "Clear every cached AI answer?")}
+      <p class="hint" style="margin-top:8px">Fit checks, translations and summaries are kept and reused while their texts stay the same; cached answers do not count towards the limit.</p></div>
+    """
+    return admin_shell("ai", "AI <em>assistant</em>",
+                       "The AI service the app uses: its settings, how much it is used, a test question and the cache of answers.",
                        content, pending, done, error)

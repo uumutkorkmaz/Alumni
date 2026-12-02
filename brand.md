@@ -195,6 +195,7 @@ Every page is built by `render_page` in `app/views/layout.py`: the same navbar, 
 | Badge | `.badge` (+ status class) | Short status words with the colours of section 4.3. |
 | Register button | `.nav-cta` | The navbar's one call to action for guests: "Register" with a gold hairline, next to "Giriş yap". |
 | Map | `.map-card`, `.map`, `.map-row` | OpenStreetMap in the dark theme: small green discs with the number of graduates, a dashed gold ring hugging them when the city has open postings (see DESIGN.md §4). |
+| AI assistant | `.ai-dock`, `.ai-panel`, `.ai-card`, `.ai-out` | The career assistant at the bottom right and the AI tools: green launcher with a gold spark, gold-edged results, every answer marked as an AI suggestion (see DESIGN.md §4). |
 | Email | `app/services/notifications.py` (`_layout`) | Every mail: light card, dark header with the AT square, gold rule, one teal button, Turkish then short English (see DESIGN.md §4). |
 | Language switch | `.lang-switch`, `.lang-opt` | TR and EN in a small pill in the navbar; the current language in gold (see DESIGN.md §4). |
 | Public profile | `.pp-head`, `.timeline` | A person's page: header with the avatar ring, then timelines of experience, education and certificates (see DESIGN.md §4). |

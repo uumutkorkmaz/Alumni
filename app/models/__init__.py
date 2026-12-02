@@ -12,5 +12,6 @@ from app.models.session import SessionRow
 from app.models.user import User
 from app.models.verification import EmailToken
 from app.models.geo import GeoPlace
+from app.models.ai import AiCache, AiUsage
 
-__all__ = ["Base", "User", "Announcement", "JobPosting", "Application", "RegistrationDocument", "SessionRow", "AdminAudit", "SavedPosting", "CvFile", "Experience", "Education", "Certificate", "EmailToken", "GeoPlace"]
+__all__ = ["Base", "User", "Announcement", "JobPosting", "Application", "RegistrationDocument", "SessionRow", "AdminAudit", "SavedPosting", "CvFile", "Experience", "Education", "Certificate", "EmailToken", "GeoPlace", "AiUsage", "AiCache"]

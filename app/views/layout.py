@@ -10,6 +10,7 @@ MENU = [
     ("/users", "Users", SIGNED_IN, {"student": "Graduates", "alumni": "Graduates"}),
     ("/announcements", "Announcements", SIGNED_IN, {}),
     ("/job-postings", "Job Postings", SIGNED_IN, {}),
+    ("/map", "Map", SIGNED_IN, {}),
     ("/applications", "Applications", ("academic", "staff", "admin"), {}),
     ("/me/applications", "My Applications", ("student", "alumni"), {}),
     ("/admin", "Admin panel", ("admin",), {}),

@@ -8,6 +8,9 @@ from fastapi.staticfiles import StaticFiles
 
 from app.controllers.account_controller import AccountController, CvController
 from app.controllers.language_controller import LanguageController
+from app.controllers.verify_controller import VerifyController
+from app.controllers.password_reset_controller import PasswordResetController
+from app.controllers.map_controller import MapController
 from app.controllers.admin_controller import AdminController
 from app.controllers.admin_registration_controller import AdminRegistrationController
 from app.controllers.api_account_controller import ApiAccountController
@@ -43,6 +46,10 @@ async def lifespan(_app):
     try:
         from app.models.registration import purge_rejected
         purge_rejected()
+        # Places on the map that OpenStreetMap was not asked about yet (ddd.md 4.1.10), in the background.
+        from app.models import geo
+        from app.services import geocoding
+        geocoding.enqueue(geo.map_data()["pending_names"])
     except Exception:  # the database may not be up yet; the admin panel and /register run it too
         pass
     yield
@@ -122,6 +129,9 @@ app.include_router(AccountController().router)
 app.include_router(ApiAccountController().router)
 app.include_router(CvController().router)
 app.include_router(LanguageController().router)
+app.include_router(VerifyController().router)
+app.include_router(PasswordResetController().router)
+app.include_router(MapController().router)
 
 if os.environ.get("DEV_LOGIN") == "1":
     # TEMPORARY: one-click login as each role's test account, only when DEV_LOGIN=1 in .env (ddd.md 4.1.4).

@@ -194,6 +194,8 @@ Every page is built by `render_page` in `app/views/layout.py`: the same navbar, 
 | Navbar link | `.nav-links a` | `--muted`; hover `--text` on `--panel`; the active page `--text` with a 2 px gold underline that slides in from the left. |
 | Badge | `.badge` (+ status class) | Short status words with the colours of section 4.3. |
 | Register button | `.nav-cta` | The navbar's one call to action for guests: "Register" with a gold hairline, next to "Giriş yap". |
+| Map | `.map-card`, `.map`, `.map-row` | OpenStreetMap in the dark theme: small green discs with the number of graduates, a dashed gold ring hugging them when the city has open postings (see DESIGN.md §4). |
+| Email | `app/services/notifications.py` (`_layout`) | Every mail: light card, dark header with the AT square, gold rule, one teal button, Turkish then short English (see DESIGN.md §4). |
 | Language switch | `.lang-switch`, `.lang-opt` | TR and EN in a small pill in the navbar; the current language in gold (see DESIGN.md §4). |
 | Public profile | `.pp-head`, `.timeline` | A person's page: header with the avatar ring, then timelines of experience, education and certificates (see DESIGN.md §4). |
 | My account | `.me-grid`, `.me-who`, `.me-progress` | The person's own area: the admin panel's frame with the person at the top of the menu (see DESIGN.md §4). |

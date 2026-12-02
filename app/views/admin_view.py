@@ -13,6 +13,8 @@ TABS = [
     ("content", "/admin/content", "Content"),
     ("sessions", "/admin/sessions", "Sessions"),
     ("audit", "/admin/audit", "Audit log"),
+    ("mail", "/admin/mail", "Mail"),
+    ("map", "/admin/map", "Map"),
 ]
 STATUS_BADGE = {"active": "ok", "pending": "s-under_review", "rejected": "off", "suspended": "s-interview"}
 APPLICATION_STATUSES = ["submitted", "under_review", "interview", "accepted", "rejected", "withdrawn"]
@@ -263,3 +265,93 @@ def render_admin_audit(entries: list[dict], pending: int) -> str:
     return admin_shell("audit", "Audit <em>log</em>",
                        "Every change made in the panel, newest first: who did what, to which record, and when. The log stays even when the record or the admin is deleted.",
                        _audit_table(entries), pending)
+
+
+# --------------------------------------------------------------------------- mail (ddd.md 4.1.9)
+def render_admin_mail(status: dict, recent: list[str], pending: int, to: str = "", done: str = "", error: str = "") -> str:
+    """The outbound mail service: its settings (the password never shown), a test mail, the latest mails."""
+    rows = [
+        ("Sending", '<span class="badge ok">on</span>' if status["enabled"]
+         else '<span class="badge off">off: MAIL_HOST is empty, mails are only logged</span>'),
+        ("Server", f'<span class="mono">{escape(status["host"] or "-")}:{status["port"]}</span>'),
+        ("Login", f'<span class="mono">{escape(status["username"] or "-")}</span>'),
+        ("Password", "set (hidden)" if status["password_set"] else '<span class="muted">not set</span>'),
+        ("From", escape(status["sender"])),
+        ("Redirect", (f'every mail goes to <span class="mono">{escape(status["redirect"])}</span>'
+                      if status["redirect"] else '<span class="muted">off: mails go to the real recipients</span>')),
+        ("Links point to", f'<span class="mono">{escape(status["base_url"])}</span>'),
+    ]
+    dl = "".join(f"<dt>{k}</dt><dd>{v}</dd>" for k, v in rows)
+    log = "".join(
+        f'<li class="{"mail-failed" if " FAILED " in f" {line} " or line.startswith("FAILED") else ""}"><span class="mono">{escape(line)}</span></li>'
+        for line in recent
+    ) or '<li class="muted">No mails yet.</li>'
+    content = f"""
+    <div class="admin-two">
+      <section class="card" data-reveal>
+        <div class="card-head"><h2>Settings</h2><span class="label-mono">from .env</span></div>
+        <dl class="dl">{dl}</dl>
+        <p class="hint" style="margin-top:14px">Change them in .env, then run docker compose up -d api. The password is never shown here.</p>
+      </section>
+      <section class="card" data-reveal>
+        <div class="card-head"><h2>Send a test mail</h2><span class="label-mono">sent at once</span></div>
+        <form method="post" action="/admin/mail/test" class="form-grid">
+          <div class="field full"><label for="to">To</label>
+            <input id="to" name="to" type="email" required maxlength="255" value="{escape(to)}" placeholder="someone@example.com" /></div>
+          <div class="form-actions"><button type="submit" class="btn btn-primary"{"" if status["enabled"] else " disabled"}>Send test mail</button></div>
+        </form>
+        <p class="hint" style="margin-top:12px">The result shows above at once. With a redirect set, the mail goes to that address and its subject names this one.</p>
+      </section>
+    </div>
+    <div class="me-gap">{section_head("Latest mails", "newest first, from logs/mail.log")}</div>
+    <section class="card"><ul class="mail-log">{log}</ul></section>
+    """
+    return admin_shell("mail", "Outbound <em>mail</em>",
+                       "The mail service the app uses: its settings, a test mail, and what was sent lately.",
+                       content, pending, done, error)
+
+
+# --------------------------------------------------------------------------- map service (ddd.md 4.1.10)
+def render_admin_map(status: dict, places: list[dict], data: dict, queued: int, pending: int,
+                     done: str = "", error: str = "") -> str:
+    """The geocoding service: its settings, the places it located, and buttons to locate the rest."""
+    found = sum(1 for p in places if p["found"])
+    rows = [
+        ("Service", '<span class="badge ok">on</span>' if status["enabled"] else '<span class="badge off">off (GEOCODER_ENABLED=0)</span>'),
+        ("Address", f'<span class="mono">{escape(status["url"])}</span>'),
+        ("Introduces itself as", f'<span class="mono">{escape(status["user_agent"])}</span>'),
+        ("Places located", f"{found} / {len(places)}"),
+        ("Waiting to be located", str(data["pending"] + queued)),
+    ]
+    dl = "".join(f"<dt>{k}</dt><dd>{v}</dd>" for k, v in rows)
+    def _row(p: dict) -> str:
+        result = '<span class="badge ok">found</span>' if p["found"] else '<span class="badge off">not found</span>'
+        coords = f'{p["lat"]:.4f}, {p["lon"]:.4f}' if p["found"] else "-"
+        return (f'<tr><td><b>{escape(p["query"])}</b><span class="sub">{escape(p["display_name"] or "")}</span></td>'
+                f'<td>{result}</td><td class="mono">{coords}</td><td class="date">{p["looked_up_at"]}</td></tr>')
+
+    table = "".join(_row(p) for p in places) or '<tr><td class="empty" colspan="4">No places yet.</td></tr>'
+    content = f"""
+    <div class="admin-two">
+      <section class="card" data-reveal>
+        <div class="card-head"><h2>OpenStreetMap</h2><span class="label-mono">Nominatim geocoding</span></div>
+        <dl class="dl">{dl}</dl>
+        <p class="hint" style="margin-top:14px">Each place is asked once, one second apart, and kept in the database; places not found are asked again after a week.</p>
+      </section>
+      <section class="card" data-reveal>
+        <div class="card-head"><h2>Locate</h2><span class="label-mono">in the background</span></div>
+        <form method="post" action="/admin/map/locate" class="inline-form"><button type="submit" class="btn btn-primary btn-sm">Locate the missing places</button></form>
+        <form method="post" action="/admin/map/retry" class="inline-form" style="margin-left:8px"><button type="submit" class="btn btn-ghost btn-sm">Ask again for the places not found</button></form>
+        <p class="hint" style="margin-top:12px">The map fills in on its own; reload this page to see the results.</p>
+        <p style="margin:14px 0 0"><a class="link-arrow" href="/map">Open the map <span class="arrow" aria-hidden="true">&rarr;</span></a></p>
+      </section>
+    </div>
+    <div class="me-gap">{section_head("Located places", f"{len(places)} in the cache")}</div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Place</th><th>Result</th><th>Coordinates</th><th>Looked up</th></tr></thead>
+      <tbody>{table}</tbody>
+    </table></div>
+    """
+    return admin_shell("map", "Map <em>service</em>",
+                       "The OpenStreetMap service that turns city names into points on the map.",
+                       content, pending, done, error)

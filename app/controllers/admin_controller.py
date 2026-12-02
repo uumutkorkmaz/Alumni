@@ -1,3 +1,4 @@
+import re
 from urllib.parse import quote
 
 from fastapi import APIRouter, Form, HTTPException
@@ -11,8 +12,12 @@ from app.models import job_posting as job_posting_model
 from app.models import registration as registration_model
 from app.models import user as user_model
 from app.models.application import ApplicationUpdate
+from app.models import geo
+from app.services import geocoding, mailer, notifications
 from app.views.admin_view import (
     render_admin_audit,
+    render_admin_mail,
+    render_admin_map,
     render_admin_content,
     render_admin_overview,
     render_admin_sessions,
@@ -55,6 +60,11 @@ class AdminController:
         r("/sessions", self.sessions, methods=["GET"])
         r("/sessions/{session_id}/end", self.end_session, methods=["POST"])
         r("/audit", self.audit, methods=["GET"])
+        r("/mail", self.mail, methods=["GET"])
+        r("/mail/test", self.send_test_mail, methods=["POST"])
+        r("/map", self.map, methods=["GET"])
+        r("/map/locate", self.locate_places, methods=["POST"])
+        r("/map/retry", self.retry_places, methods=["POST"])
 
     # ------------------------------------------------------------------ pages
     def overview(self, done: str = "", error: str = "") -> HTMLResponse:
@@ -76,6 +86,37 @@ class AdminController:
     def sessions(self, done: str = "", error: str = "") -> HTMLResponse:
         return HTMLResponse(render_admin_sessions(admin_model.sessions(), policy.actor(),
                                                   registration_model.pending_count(), done, error))
+
+    def mail(self, to: str = "", done: str = "", error: str = "") -> HTMLResponse:
+        return HTMLResponse(render_admin_mail(mailer.status(), mailer.recent(), registration_model.pending_count(),
+                                              to, done, error))
+
+    def send_test_mail(self, to: str = Form("")) -> RedirectResponse:
+        """Send one test mail right now and say whether it went (ddd.md 4.1.9)."""
+        to = to.strip()
+        back = f"/admin/mail?to={quote(to)}"
+        if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", to) or len(to) > 255:
+            return _back(back, error="Write a valid email address.")
+        if not mailer.enabled():
+            return _back(back, error="Sending is off: MAIL_HOST is empty in .env.")
+        ok = mailer.send_and_wait(notifications.test_mail(to))
+        admin_model.audit(policy.actor(), "mail_test", "mail", None, f"to {to}: {'sent' if ok else 'failed'}")
+        if not ok:
+            return _back(back, error="The mail was not sent; the reason is in the list below.")
+        return _back(back, done=f"Test mail sent to {to}." + (" (redirected)" if mailer.status()["redirect"] else ""))
+
+    def map(self, done: str = "", error: str = "") -> HTMLResponse:
+        return HTMLResponse(render_admin_map(geocoding.settings(), geo.all_places(), geo.map_data(), geocoding.queued(),
+                                             registration_model.pending_count(), done, error))
+
+    def locate_places(self) -> RedirectResponse:
+        n = geocoding.enqueue(geo.map_data()["pending_names"])
+        return _back("/admin/map", done=f"{n} place(s) queued for OpenStreetMap." if n else "Every place is located already.")
+
+    def retry_places(self) -> RedirectResponse:
+        geo.forget_not_found()
+        n = geocoding.enqueue(geo.map_data()["pending_names"])
+        return _back("/admin/map", done=f"{n} place(s) queued for OpenStreetMap.")
 
     def audit(self) -> HTMLResponse:
         return HTMLResponse(render_admin_audit(admin_model.audit_log(), registration_model.pending_count()))

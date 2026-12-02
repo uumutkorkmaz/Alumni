@@ -96,6 +96,10 @@ def main() -> int:
     sub.add_parser("create-test-users", help="TEMPORARY: one test account per role, for the dev login")
     sub.add_parser("delete-test-users", help="remove the test accounts")
     sub.add_parser("purge-rejected", help="delete rejected accounts older than 30 days (also runs on its own)")
+    sub.add_parser("geocode", help="locate every place on the map now with OpenStreetMap (one a second)")
+    sub.add_parser("demo-careers", help="give the seeded demo graduates a city, company and job title, for the map")
+    test_mail = sub.add_parser("send-test-mail", help="send one test email with the MAIL_* settings")
+    test_mail.add_argument("--to", required=True)
     args = parser.parse_args()
     if args.command == "create-test-users":
         from app import devlogin
@@ -109,6 +113,29 @@ def main() -> int:
 
         print(f"Deleted {devlogin.delete_all()} test account(s).")
         return 0
+    if args.command == "geocode":
+        from app.models import geo
+        from app.services import geocoding
+
+        names = geo.map_data()["pending_names"]
+        print(f"{len(names)} place(s) to locate.")
+        for name in names:
+            print(f"  {name}: {geocoding.locate_now(name)}")
+        return 0
+    if args.command == "demo-careers":
+        from app.database.seed import demo_careers
+
+        print(f"{demo_careers()} demo graduate(s) got a city, company and job title.")
+        return 0
+    if args.command == "send-test-mail":
+        from app.services import mailer, notifications
+
+        if not mailer.enabled():
+            print("MAIL_HOST is empty: set the MAIL_* settings in .env first.")
+            return 1
+        ok = mailer.send_and_wait(notifications.test_mail(args.to))
+        print("Sent." if ok else "Not sent: see the reason above (and logs/mail.log).")
+        return 0 if ok else 1
     if args.command == "purge-rejected":
         from app.models.registration import purge_rejected
 

@@ -93,6 +93,8 @@ class User(Base):
     last_login_at: Mapped[datetime | None] = mapped_column(TIMESTAMP())
     # How many times this person applied (a rejected person may apply again, at most 3 times, ddd.md 4.1.2)
     application_count: Mapped[int] = mapped_column(server_default=text("1"))
+    # When the person opened the verification link (ddd.md 4.1.9); NULL until then.
+    email_verified_at: Mapped[datetime | None] = mapped_column(TIMESTAMP())
     # Career profile, filled in by the person on /me/profile (ddd.md 4.1.6)
     company: Mapped[str | None] = mapped_column(String(150))
     job_title: Mapped[str | None] = mapped_column(String(120))

@@ -138,7 +138,7 @@ def render_register_page(values: dict, errors: dict) -> str:
     <aside class="register-side">
       <section class="card" data-reveal>
         <h2>Nasıl çalışır?</h2>
-        <ol class="mini-steps">
+        <ol class="mini-steps status-steps">
           <li><span class="step-num">1</span><div><b>Rolünü seç, bilgilerini gir.</b><p>Rolüne uygun e-posta adresiyle.</p></div></li>
           <li><span class="step-num">2</span><div><b>Belgeni yükle.</b><p>Öğrenci belgesi, mezun belgesi ya da personel kartı.</p></div></li>
           <li><span class="step-num">3</span><div><b>Yönetici onaylar.</b><p>Onaydan sonra hesabın açılır; belgen silinir.</p></div></li>
@@ -173,19 +173,78 @@ def render_register_page(values: dict, errors: dict) -> str:
     return render_page("Kayıt ol", body, ACTIVE, lang="tr")
 
 
+def _resend_form(email: str) -> str:
+    return (
+        '<form method="post" action="/verify-email/resend" class="inline-form resend-form">'
+        f'<input type="hidden" name="email" value="{escape(email)}" />'
+        '<button type="submit" class="btn btn-ghost btn-sm">Bağlantıyı yeniden gönder</button></form>'
+    )
+
+
+def render_verify_result(result: str, email: str = "") -> str:
+    """The page behind the link in the verification mail, and after "send the link again" (ddd.md 4.1.9)."""
+    pages = {
+        "ok": ("E-posta doğrulandı", "E-postan <em>doğrulandı</em>",
+               "Teşekkürler! Başvurun artık yöneticinin incelemesinde. Sonucu e-postayla bildireceğiz; "
+               "dilersen giriş yaparak durumunu da görebilirsin.", True),
+        "already": ("E-posta zaten doğrulandı", "E-postan zaten <em>doğrulanmış</em>",
+                    "Bu adres daha önce doğrulandı. Başvurunun durumunu görmek için giriş yapabilirsin.", True),
+        "expired": ("Bağlantının süresi doldu", "Bağlantının <em>süresi doldu</em>",
+                    "Doğrulama bağlantıları 48 saat geçerli. Aşağıdan yeni bir bağlantı isteyebilirsin.", False),
+        "invalid": ("Geçersiz bağlantı", "Bu bağlantı <em>geçersiz</em>",
+                    "Bağlantı yanlış kopyalanmış ya da daha yeni bir bağlantı gönderilmiş olabilir. "
+                    "En son gelen e-postadaki bağlantıyı kullan ya da yeni bir bağlantı iste.", False),
+        "sent": ("Bağlantı gönderildi", "Yeni bağlantı <em>gönderildi</em>",
+                 "Bu adresle doğrulanmamış bir başvuru varsa yeni bağlantı az önce gönderildi. "
+                 "Gelen kutunu ve gereksiz klasörünü kontrol et.", True),
+    }
+    pill, title, lead, good = pages.get(result, pages["invalid"])
+    actions = button("Giriş yap", "/login", "primary", arrow=True) + button("Ana sayfa", "/")
+    form = ""
+    if not good:
+        form = f"""
+    <section class="card" data-reveal>
+      <form method="post" action="/verify-email/resend" class="form-grid">
+        <div class="field full"><label for="email">E-posta</label>
+          <input id="email" name="email" type="email" required maxlength="255" value="{escape(email)}" placeholder="ornek@gmail.com" /></div>
+        <div class="form-actions"><button type="submit" class="btn btn-primary">Yeni bağlantı gönder</button></div>
+      </form>
+    </section>"""
+        actions = button("Ana sayfa", "/")
+    body = f"""
+    {page_hero(pill, title, lead, actions, size="compact")}
+    {form}
+    """
+    return render_page(pill, body, ACTIVE, narrow=True, lang="tr")
+
+
 def render_application_status(info: dict) -> str:
     """What a pending or rejected person sees after signing in with the right password (ddd.md 4.1.2):
     the same steps as after registering, with where their application stands. No session is opened."""
     name = escape(info["name"].split()[0] if info["name"].split() else info["name"])
     sent = f'<li><span class="step-num">&#10003;</span><div><b>Kayıt ve belge alındı.</b><p>Başvuru tarihi {info["sent_at"]} &middot; {info["application_count"]}. başvuru.</p></div></li>'
-    if info["status"] == "pending":
+    if info["status"] == "pending" and not info.get("email_verified"):
+        pill, title = "Başvuru durumu · E-posta doğrulanmadı", f"Merhaba {name}, e-postanı <em>doğrula</em>"
+        lead = ("Başvurunun incelemeye girmesi için e-posta adresini doğrulaman gerekiyor. "
+                f"{escape(info['email'])} adresine gönderdiğimiz bağlantıya tıkla.")
+        steps = (
+            sent
+            + '<li class="is-current"><span class="step-num">2</span><div><b>E-posta adresini doğrula.</b>'
+              '<p>Gelen kutunu (ve gereksiz klasörünü) kontrol et. Bağlantı 48 saat geçerli.</p>'
+              f'{_resend_form(info["email"])}</div></li>'
+            + '<li><span class="step-num">3</span><div><b>Yönetici belgeni inceler.</b><p>Onaylanınca hesabın aktif olur.</p></div></li>'
+            + '<li><span class="step-num">4</span><div><b>Giriş.</b><p>Onaydan sonra aynı e-posta ve şifreyle giriş yapabilirsin.</p></div></li>'
+        )
+        actions = button("Ana sayfa", "/")
+    elif info["status"] == "pending":
         pill, title = "Başvuru durumu · İnceleniyor", f"Merhaba {name}, başvurun <em>inceleniyor</em>"
         lead = "Hesabın henüz açılmadı. Yönetici belgeni bilgilerinle karşılaştırıyor; sonuç çıkınca buradan görebilirsin."
         steps = (
             sent
-            + '<li class="is-current"><span class="step-num">2</span><div><b>Yönetici belgeni inceliyor.</b>'
-              '<p>Onaylanınca hesabın aktif olur; reddedilirse nedeni burada yazılır.</p></div></li>'
-            + '<li><span class="step-num">3</span><div><b>Giriş.</b><p>Onaydan sonra aynı e-posta ve şifreyle giriş yapabilirsin.</p></div></li>'
+            + '<li><span class="step-num">&#10003;</span><div><b>E-posta adresin doğrulandı.</b></div></li>'
+            + '<li class="is-current"><span class="step-num">3</span><div><b>Yönetici belgeni inceliyor.</b>'
+              '<p>Onaylanınca hesabın aktif olur; reddedilirse nedeni burada yazılır. Sonucu e-postayla da bildireceğiz.</p></div></li>'
+            + '<li><span class="step-num">4</span><div><b>Giriş.</b><p>Onaydan sonra aynı e-posta ve şifreyle giriş yapabilirsin.</p></div></li>'
         )
         actions = button("Ana sayfa", "/", "primary", arrow=True) + button("İş ilanlarına göz at", "/job-postings")
     else:
@@ -232,8 +291,9 @@ def render_register_done(count: int = 1) -> str:
     <section class="card card-featured" data-reveal>
       <ol class="mini-steps">
         <li><span class="step-num">&#10003;</span><div><b>Kayıt ve belge alındı.</b><p>Şifren güvenli biçimde (hash olarak) saklandı.</p></div></li>
-        <li><span class="step-num">2</span><div><b>Yönetici belgeni inceliyor.</b><p>Onaylanınca hesabın aktif olur; reddedilirse nedeni yazılır.</p></div></li>
-        <li><span class="step-num">3</span><div><b>Giriş.</b><p>Onaydan sonra e-postan ve şifrenle <a href="/login">giriş yap</a>.</p></div></li>
+        <li class="is-current"><span class="step-num">2</span><div><b>E-posta adresini doğrula.</b><p>Sana bir doğrulama bağlantısı gönderdik (48 saat geçerli). Gelen kutunu ve gereksiz klasörünü kontrol et.</p></div></li>
+        <li><span class="step-num">3</span><div><b>Yönetici belgeni inceler.</b><p>Onaylanınca hesabın aktif olur; reddedilirse nedeni yazılır. Sonucu e-postayla bildiririz.</p></div></li>
+        <li><span class="step-num">4</span><div><b>Giriş.</b><p>Onaydan sonra e-postan ve şifrenle <a href="/login">giriş yap</a>.</p></div></li>
       </ol>
     </section>
     """

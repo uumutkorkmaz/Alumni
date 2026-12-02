@@ -109,9 +109,13 @@ def change_password(user_id: int, current: str, new: str, confirm: str, keep_has
             text("UPDATE users SET password_hash = :h, updated_at = CURRENT_TIMESTAMP WHERE id = :id"),
             {"h": hash_password(new), "id": user_id},
         )
-        return conn.execute(
+        ended = conn.execute(
             text("DELETE FROM sessions WHERE user_id = :id AND token_hash <> :keep"), {"id": user_id, "keep": keep_hash}
         ).rowcount
+    from app.services import notifications
+    who = _rows("SELECT name, email FROM users WHERE id = :id", id=user_id)[0]
+    notifications.password_changed(who)
+    return ended
 
 
 def sessions(user_id: int, current_hash: str) -> list[dict]:
@@ -181,6 +185,8 @@ def withdraw(user_id: int, application_id: int) -> None:
             text("UPDATE applications SET status = 'withdrawn', updated_at = CURRENT_TIMESTAMP WHERE id = :a"),
             {"a": application_id},
         )
+    from app.models.application import notify_status_change
+    notify_status_change(application_id, current)
 
 
 def edit_cover_letter(user_id: int, application_id: int, cover_letter: str) -> None:
@@ -306,6 +312,8 @@ def decide(user: dict, application_id: int, status: str) -> None:
             text("UPDATE applications SET status = :s, updated_at = CURRENT_TIMESTAMP WHERE id = :a"),
             {"s": status, "a": application_id},
         )
+    from app.models.application import notify_status_change
+    notify_status_change(application_id, rows[0]["status"])
 
 
 # --------------------------------------------------------------------------- announcements (academic, staff, admin)

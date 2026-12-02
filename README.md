@@ -21,6 +21,9 @@ A backend system to track Management Information Systems (MIS) graduates, built 
 - [Admin panel](#admin-panel) (accounts and roles, registrations, content, sessions, audit log; the temporary test logins)
 - [My account](#my-account) (each person's own pages under `/me`)
 - [Languages](#languages) (TR | EN)
+- [Architecture: layers](#architecture-layers) (middleware, controllers, models, database, services, views; one request step by step)
+- [Outbound services: Mailing](#outbound-services-mailing) (which emails, email verification, Mailtrap settings)
+- [Outbound services: Maps (OpenStreetMap)](#outbound-services-maps-openstreetmap) (the map of graduates and postings, geocoding)
 - [Project Architecture (MVC)](#project-architecture-mvc)
 - [Troubleshooting](#troubleshooting)
 - [Progress](#progress)
@@ -81,6 +84,8 @@ Configuration and secrets (database user, password, ports) are not hard-coded in
 | `STUDENT_EMAIL_DOMAIN` | `api` | Students register with an address on this domain (default `ogr.iu.edu.tr`). |
 | `STAFF_EMAIL_DOMAIN` | `api` | Academic and administrative staff register with an address on this domain (default `istanbul.edu.tr`). Graduates may use any address. |
 | `SESSION_COOKIE_SECURE` | `api` | `1` sends the session cookie only over HTTPS; keep `0` on `http://localhost`. |
+| `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM`, `MAIL_REDIRECT_TO` | `api` | Outbound email over SMTP (Mailtrap); empty `MAIL_HOST` = only logged. Secrets stay in `.env`. See [Outbound services: Mailing](#outbound-services-mailing). |
+| `APP_BASE_URL` | `api` | Where links in emails point; default `http://localhost:8000`. |
 | `DEV_LOGIN` | `api` | **Temporary.** `1` shows one-click test logins on `/login` ([Admin panel](#test-accounts-and-one-click-login-temporary)). Default `0`; never `1` where others can reach the app. |
 
 > If you add a new variable, add it to both `.env` and `.env.example`. Never commit `.env`.
@@ -262,7 +267,7 @@ Who can get in (**authentication**) and what each person may do once inside (**a
 3. **Signing in before the decision** (right password) shows an **application status page** instead of the site: *under review*, or *rejected* with the reason. No session is opened.
 4. **After a rejection** the person can correct their details and **apply again with the same email**, at most **3 applications** in all. A rejected account that does not apply again is **deleted after 30 days** (also by `python -m app.cli purge-rejected`), and the deletion is written to the audit log.
 
-Email verification with a confirmation link is not built yet (planned; see [Progress](#progress)).
+After registering, the person **verifies their email** with the link we send ([Outbound services: Mailing](#outbound-services-mailing)); an admin approves only verified registrations.
 
 ### 2. Signing in and out
 
@@ -271,6 +276,7 @@ Email verification with a confirmation link is not built yet (planned; see [Prog
 | Sign in | `GET /login`, form `POST /login` (email, password, "Beni hatırla"); `?next=/some/page` brings you back after signing in (only pages of this site) | `POST /api/login` with `{"email", "password", "remember"}` |
 | Who am I | the name at the right of the navbar | `GET /api/me` |
 | Sign out | the *Çıkış* button (`POST /logout`) | `POST /api/logout` |
+| Forgot the password | *Şifremi unuttum* on `/login` → `/forgot-password`: a reset link by email (1 hour); `/reset-password` sets the new one and signs out every session | – |
 
 Answers of `POST /api/login`: **200** with the user and the cookie; **401** wrong email or password (the same answer for an unknown email, so it does not reveal who has an account); **403** pending, rejected or suspended; **429** after 5 wrong passwords for one email (locked for 15 minutes).
 
@@ -335,7 +341,7 @@ curl -b cookies.txt -X POST http://localhost:8000/api/logout
 
 In Swagger (`/docs`) call `POST /api/login` first; the browser keeps the cookie for the other calls. For quick tests on your own computer there are [one-click test logins](#test-accounts-and-one-click-login-temporary) (`DEV_LOGIN=1`, temporary).
 
-**Not built yet:** email verification, a CSRF token on the forms (today `SameSite=Lax` cookies and POST-only changes protect them), throttling that survives a restart.
+**Not built yet:** a CSRF token on the forms (today `SameSite=Lax` cookies and POST-only changes protect them), throttling that survives a restart.
 
 ## Middleware: the request pipeline
 
@@ -455,6 +461,8 @@ error: sqlalchemy.exc.OperationalError: (psycopg2.OperationalError) could not tr
 | Registrations | Approve or reject the pending registrations (with their document). |
 | Content | Every announcement, job posting and application: open or close a posting, set an application's status, delete, or edit through the record's page. |
 | Sessions | Every open session; end one. |
+| Mail | The mail settings (password hidden), **send a test mail**, the latest mails and their result ([Outbound services](#outbound-services-mailing)). |
+| Map | The OpenStreetMap service: located places, locate the missing ones ([Maps](#outbound-services-maps-openstreetmap)). |
 | Audit log | Every change made in the panel: who, what, when. |
 
 The same through the API (`ApiAdmin` tag): `GET /api/admin/overview`, `GET /api/admin/users?role=&status=&q=`, `PATCH /api/admin/users/{id}` with `{"role": ...}` and/or `{"status": "suspended" | "active"}`, `DELETE /api/admin/users/{id}`, `GET /api/admin/sessions`, `DELETE /api/admin/sessions/{id}`, `GET /api/admin/audit`.
@@ -487,6 +495,131 @@ The same as JSON under `/api/me/...` (Swagger tag `ApiMyAccount`). If an admin c
 
 Every page is available **entirely in Turkish or entirely in English**: use the **TR | EN** switch at the right of the navbar ([ddd.md 4.1.8](ddd.md#418-two-languages-tr--en)). The choice is remembered in a cookie; without one the site is in Turkish. What people type (names, postings, announcements) stays as written, and the JSON API stays in English. The translations are in [`app/i18n_catalog.py`](app/i18n_catalog.py); a new interface text needs one line there.
 
+## Architecture: layers
+
+The app is built in **layers**. A request goes in from the top; each layer does one kind of work and only talks to the layer under it. Work that leaves the app, like sending an email, goes through the **service layer** to an **outbound service**.
+
+```text
+              Browser (HTML pages)   ·   Postman / Swagger (JSON API)
+                                   │  HTTP request
+                                   ▼
+ ┌─────────────────────────────────────────────────────────────────────────────┐
+ │ 1. Middleware      language · logger · 5xx guardian · 404 guardian · auth   │  app/middleware/
+ ├─────────────────────────────────────────────────────────────────────────────┤
+ │ 2. Controllers     routes; read the form or JSON; ask the policy             │  app/controllers/, app/policy.py
+ ├─────────────────────────────────────────────────────────────────────────────┤
+ │ 3. Models          the data rules, SQL / ORM, migrations                     │  app/models/, migrations/
+ ├───────────────────────────────────┬─────────────────────────────────────────┤
+ │ 4. Database        PostgreSQL 16  │ 5. Services   mailer · geocoding       │  app/services/
+ └───────────────────────────────────┴───────────────────┬─────────────────────┘
+                                                          │  SMTP (STARTTLS)
+                                                          ▼
+                     OUTBOUND SERVICES: Mailing (Mailtrap SMTP) · Maps (OpenStreetMap Nominatim)
+                                                          │
+                                                          ▼
+                                  the person's inbox · coordinates for the map
+                                   ▲
+                                   │  HTML page (TR / EN) or JSON
+ ┌─────────────────────────────────────────────────────────────────────────────┐
+ │ 6. Views           HTML from Python, one design system, translated pages     │  app/views/, app/static/, app/i18n*.py
+ └─────────────────────────────────────────────────────────────────────────────┘
+```
+
+| Layer | Folder | What it does | Example |
+| --- | --- | --- | --- |
+| **1. Middleware** | `app/middleware/` | Runs around every request: picks the language, writes the log line, turns crashes into a 500 page with an error id, answers unknown addresses with 404, finds the signed-in user and checks the role rules (401 / 403). | `auth.py` sends a guest from `/me` to `/login?next=/me`. |
+| **2. Controllers** | `app/controllers/`, `app/policy.py` | One class per resource and kind (HTML or API). Reads the form or the JSON, asks `policy.py` what this person may do, calls the model, picks the view or the JSON answer. | `AccountController.change_password` |
+| **3. Models** | `app/models/`, `migrations/` | The data and its rules: SQLAlchemy ORM classes for the tables (Alembic migrations create them), the queries, and the rules that hold whoever calls them (a student cannot publish; an application is made once). After a change that someone must hear about, the model asks the service layer to tell them. | `application.update_application` saves the new status, then calls the notification service. |
+| **4. Database** | PostgreSQL 16 (Docker) | Fourteen tables; constraints keep the data right even if code makes a mistake. | `ck_users_role`, `uq_applications_user_id_job_posting_id` |
+| **5. Services** | `app/services/` | Work that goes **out** of the app. `notifications.py` decides which mail goes to whom and writes it; `mailer.py` sends it over SMTP on a background thread; `geocoding.py` asks OpenStreetMap where a place is, once per place, one request a second. | `notifications.application_status(...)`, `geocoding.enqueue([...])` |
+| **6. Views** | `app/views/`, `app/static/`, `app/i18n.py` | Build the HTML pages from Python strings with one shared layout and design system ([DESIGN.md](DESIGN.md)); every page is translated into the chosen language. The JSON answer is the "view" of the API. | `render_me_profile(...)` |
+
+**One request, layer by layer:** a poster sets an application to *interview* on `/me/postings`:
+
+1. *Middleware*: the language is Turkish; the cookie belongs to a signed-in graduate; `/me/received/…` is allowed for posters.
+2. *Controller*: `AccountController.decide` takes the status from the form.
+3. *Model*: `account.decide` checks the posting is theirs and the application was not withdrawn, saves the status in the *database*, then calls `notify_status_change`.
+4. *Service*: `notifications.application_status` writes the mail ("You were invited to an interview") and `mailer.send` queues it; the background thread sends it to Mailtrap over SMTP.
+5. *View*: the controller redirects back to the page, which shows "Decision saved" in Turkish. The page did not wait for the mail.
+
+## Outbound services: Mailing
+
+The app sends **emails** through an outside SMTP service. In development that service is **[Mailtrap](https://mailtrap.io)** ([ddd.md 4.1.9](ddd.md#419-email-verification-and-mailing)).
+
+### When an email is sent
+
+| Event | Who gets it | Email |
+| --- | --- | --- |
+| Someone registers (or applies again) | the person | "Verify your email": a single-use link, valid 48 hours. A person applying again whose email is already verified gets "received" instead. |
+| They ask for a new link (status page or expired link page) | the person | A new verification link (at most one a minute, five a day). |
+| An admin approves the registration | the person | "Your account is approved", with a sign-in button. |
+| An admin rejects the registration | the person | The reason, the applications left and an "Apply again" button (or "no applications left"). |
+| A student or graduate applies | the poster of the posting | "New application", with a link to *My postings* (department postings have no poster, so no mail). |
+| The poster, staff or an admin changes an application's status | the applicant | "Your application is now: under review / invited to an interview / accepted / not successful". |
+| The applicant withdraws | the poster | "An application was withdrawn". |
+| Someone clicks **Şifremi unuttum** (forgot my password) on `/login` | the account's owner (active accounts) | "Reset your password": a single-use link to `/reset-password`, valid 1 hour. Saving the new password ends every session of the account. |
+| The password is changed (on `/me/security` or with a reset link) | the account's owner | "Your password was changed", with what to do if it was not them. |
+
+Every email is written in Turkish with a short English version under it, in one plain HTML layout (with a text version) that mail programs show well. Links point to `APP_BASE_URL`.
+
+### Email verification
+
+Registering now has one more step: **the person must open the link in the email** before an admin can approve the registration. The review queue shows *verified* or *not verified yet*, and **Approve** stays disabled until the email is verified. The status page after signing in shows the step and a **Send the link again** button. The token in the link is stored only as a SHA-256 hash, like the session token.
+
+### Settings (`.env`)
+
+| Variable | Meaning |
+| --- | --- |
+| `MAIL_HOST`, `MAIL_PORT` | The SMTP server. Empty `MAIL_HOST` = mails are only written to the log, not sent (the app still works). |
+| `MAIL_USERNAME`, `MAIL_PASSWORD` | SMTP login. **Secret**: only in `.env`, which is never committed. |
+| `MAIL_FROM` | `Name <address>` the mail comes from. |
+| `MAIL_REDIRECT_TO` | Testing: every mail goes to this one address instead; the subject starts with the real recipient, e.g. `[ayse@example.com] Your account is approved`. |
+| `APP_BASE_URL` | Where the links in the mails point (`http://localhost:8000`). |
+
+**Mailtrap, the two ways:**
+
+| | Live Sending (used now) | Email Sandbox |
+| --- | --- | --- |
+| Mails go to | real inboxes | a test inbox inside Mailtrap |
+| Settings | `MAIL_HOST=live.smtp.mailtrap.io`, `MAIL_PORT=587`, `MAIL_USERNAME=api`, `MAIL_PASSWORD=<API token>` | `MAIL_HOST=sandbox.smtp.mailtrap.io`, `MAIL_PORT=2525`, the sandbox's username and password |
+| Note | Without your own domain, Mailtrap's demo domain (`MAIL_FROM=…@demomailtrap.co`) sends **only to your own Mailtrap address**: set `MAIL_REDIRECT_TO` to it. 150 mails a day on the free plan. | Nothing reaches a real person; 50 mails a month on the free plan. |
+
+Switching between them is only a change in `.env`, then `docker compose up -d api`.
+
+**Try it:** in the **admin panel → Mail** (`/admin/mail`) see the settings (the password is never shown), send a test mail to any address and see the latest mails with their result. From the command line: `docker compose exec api python -m app.cli send-test-mail --to you@example.com`.
+
+### When sending fails
+
+Mails are sent on a **background thread**: a page never waits for the mail server, and a failure never breaks the request. Every mail is written to the log, both `docker compose logs api` and `logs/mail.log` (addresses shortened, e.g. `ma***@ogr.iu.edu.tr`):
+
+```text
+09:55:46  MAIL sent application_status to ma***@ogr.iu.edu.tr (redirected to uu***@gmail.com): Başvuru durumu: ...
+09:56:02  MAIL FAILED password_changed to ay***@example.com: SMTPAuthenticationError: ...
+```
+
+## Outbound services: Maps (OpenStreetMap)
+
+The second outside service (task 6, *"pick another service to integrate your app"*): **[OpenStreetMap](https://www.openstreetmap.org)**. It answers *"where are our graduates?"* on a map ([ddd.md 4.1.10](ddd.md#4110-map-openstreetmap)).
+
+| Part | Service | What it does |
+| --- | --- | --- |
+| **Geocoding** | [Nominatim](https://nominatim.org) (OpenStreetMap's search API) | Turns a place name ("İstanbul", "Londra") into coordinates. Called by the server, from `app/services/geocoding.py`. |
+| **The map** | [OpenFreeMap](https://openfreemap.org) vector tiles (OpenStreetMap data, free, no key), *dark* style | Drawn in the browser with [MapLibre GL JS](https://maplibre.org) 4.7.1. Because the tiles carry the place names in many languages, **every label follows the TR \| EN switch**: Turkish names with TR (*Almanya, Londra*), English with EN (*Germany, London*), the local name when there is no translation. Zooming out stops where the world fills the box. |
+
+**The page `/map`** (signed-in members; *Harita* in the navbar, *On the map* buttons on the user and job posting lists): green circles for the **graduates** in each city (the city on their profile, or else the city of their current job; students are not shown), dashed gold rings for the **open job postings** (remote ones are counted, not placed), both layers can be switched off, a popup lists the people (with their job and company) and postings with links, and *By city* lists every city. `GET /api/map` gives the same as JSON.
+
+**Working with the API correctly.** Nominatim is free and needs no key, under its [usage policy](https://operations.osmfoundation.org/policies/nominatim/): at most **one request a second**, an identifying **User-Agent**, and **caching** instead of asking again. So every place name is asked **once**, on one background thread, 1.1 seconds apart, and the answer is kept in the `geo_places` table ("İstanbul" and "Istanbul" are the same place). A page never waits for the service: it shows what is known and says *N places are being located*; the map then fills in by itself. A place not found is asked again after a week; a network error is not stored, so it is tried again.
+
+**Admin panel → Map** (`/admin/map`): the service's settings, how many places are located, *Locate the missing places*, *Ask again for the places not found*, and every cached place with its full name and coordinates.
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `GEOCODER_ENABLED` | `1` | `0` never calls the service (the map shows only cached places). |
+| `GEOCODER_URL` | `https://nominatim.openstreetmap.org/search` | The Nominatim address. |
+| `GEOCODER_USER_AGENT` | `AlumniTrackingSystem/1.0 (university course project)` | How the app introduces itself to the service. |
+
+Command line: `docker compose exec api python -m app.cli geocode` locates every missing place now (one a second); `python -m app.cli demo-careers` gives the made-up seed graduates (`@example.*` addresses) a city, company and job title, so the map has something to show (real accounts are never touched).
+
 ## Project Architecture (MVC)
 
 The project follows the **Model–View–Controller (MVC)** pattern, split into dedicated files/folders under `app/`, with middleware around every request:
@@ -501,6 +634,7 @@ AlumniTrackingSystem/
 │   ├── policy.py                                # Who may do what: used by controllers and views (ddd.md 4.1.3)
 │   ├── devlogin.py                              # TEMPORARY: test accounts and one-click login (DEV_LOGIN=1)
 │   ├── static/logo-mark.svg                     # The logo mark: the gate and the cap (brand.md §3)
+│   ├── services/                                # Service layer (outbound): notifications.py, mailer.py (SMTP), geocoding.py (OpenStreetMap)
 │   ├── i18n.py                                  # TR / EN: translates each finished page into the chosen language
 │   ├── i18n_catalog.py                          # The translations (English <-> Turkish)
 │   ├── cli.py                                   # python -m app.cli create-admin (admins cannot register)
@@ -511,7 +645,10 @@ AlumniTrackingSystem/
 │   │   ├── register_controller.py               # RegisterController -> /register pages
 │   │   ├── login_controller.py                  # LoginController -> /login, /logout
 │   │   ├── api_auth_controller.py               # ApiAuthController -> /api/login, /api/logout, /api/me
-│   │   ├── admin_controller.py                  # AdminController -> the admin panel under /admin
+│   │   ├── admin_controller.py                  # AdminController -> the admin panel under /admin (incl. /admin/mail)
+│   │   ├── map_controller.py                    # MapController -> /map, /api/map
+│   │   ├── verify_controller.py                 # VerifyController -> /verify-email (the link in the mail, send again)
+│   │   ├── password_reset_controller.py         # PasswordResetController -> /forgot-password, /reset-password
 │   │   ├── account_controller.py                # AccountController -> the person's own pages under /me
 │   │   ├── api_account_controller.py            # ApiAccountController -> /api/me/...
 │   │   ├── api_admin_controller.py              # ApiAdminController -> /api/admin/...
@@ -544,6 +681,8 @@ AlumniTrackingSystem/
 │   │   ├── session.py                           # Session ORM model (the sessions table)
 │   │   ├── admin.py                             # Admin panel data: counts, role and status changes, sessions, audit log
 │   │   ├── account.py                           # The signed-in person's own data (/me): profile, password, sessions, own rows
+│   │   ├── geo.py                               # The map's data and the geo_places cache
+│   │   ├── verification.py                      # Email tokens: verify the email, reset the password
 │   │   ├── saved_posting.py                     # SavedPosting ORM model (the saved_postings table)
 │   │   ├── profile.py                           # Public profile sections (experience, education, certificates) and CVs
 │   │   ├── announcement.py                      # Announcement ORM model, schemas + CRUD on the announcements table
@@ -556,6 +695,8 @@ AlumniTrackingSystem/
 │   │   ├── user_view.py                         # HTML for user list/detail/edit pages
 │   │   ├── register_view.py                     # HTML for /register (Turkish) and its page script
 │   │   ├── login_view.py                        # HTML for /login (Turkish)
+│   │   ├── map_view.py                          # HTML and Leaflet script for /map
+│   │   ├── password_reset_view.py               # HTML for /forgot-password and /reset-password
 │   │   ├── admin_view.py                        # HTML for the admin panel
 │   │   ├── account_view.py                      # HTML for the /me pages
 │   │   ├── admin_registration_view.py           # HTML for the review queue
@@ -634,7 +775,8 @@ Work in progress: built incrementally week by week.
 | --- | --- |
 | **User roles** (`student`, `alumni`, `academic`, `staff`, `admin`) | **Built**: migration `0005`, role rules in the models (who may publish, post, apply), role badges and lists on the pages ([ddd.md §4.1.1](ddd.md#411-roles-and-permissions)). The permission table is enforced since the login task ([Authentication and authorization](#authentication-and-authorization)). |
 | **Registration** | **Built** ([ddd.md §4.1.2](ddd.md#412-registration), migration `0006`): students sign up with their `@ogr.iu.edu.tr` address, academic and administrative staff with an `@istanbul.edu.tr` address, graduates with any email; everyone uploads a document and an admin approves the account at `/admin/registrations`. The first admin: `docker compose exec api python -m app.cli create-admin --name "..." --email ...`. |
-| **Email verification** (confirmation link) | **Deferred to a later task** by decision: the first version of registration does not send a confirmation email. |
+| **Map (OpenStreetMap)** | **Built** ([ddd.md §4.1.10](ddd.md#4110-map-openstreetmap), migration `0014`): task 6, a second outside service; `/map` with graduates and open postings by city, geocoding cached in `geo_places`, admin Map part. |
+| **Mailing, email verification, password reset** | **Built** ([ddd.md §4.1.9](ddd.md#419-email-verification-and-mailing), migrations `0012`, `0013`): Mailtrap integrated; verification link, decision, application, password reset and password changed emails; mail test in the admin panel; README [layers](#architecture-layers) and [outbound services](#outbound-services-mailing). |
 | **Rejected registrations** | **Built** ([ddd.md §4.1.2](ddd.md#412-registration), migration `0011`): a status page after signing in, applying again (3 times at most), deletion after 30 days. |
 | **Two languages (TR / EN)** | **Built** ([ddd.md §4.1.8](ddd.md#418-two-languages-tr--en)): a switch in the navbar; every page fully in Turkish or English. |
 | **Public profile and CVs** | **Built** ([ddd.md §4.1.7](ddd.md#417-public-profile-and-cvs), migration `0010`): LinkedIn-style profile with experience, education, certificates and activity; a CV attached to applications. |

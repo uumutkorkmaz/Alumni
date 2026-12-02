@@ -131,6 +131,7 @@ def render_user_list(users: list[dict], pending: int = 0) -> str:
         (new_button("New user") if policy.can_add_user() else "")
         + (button(f"Registrations to review ({pending})" if pending else "Registrations", "/admin/registrations")
            if policy.is_admin() else "")
+        + button("On the map", "/map")
         + button("Applications", "/applications"),
     )}
     {stats}

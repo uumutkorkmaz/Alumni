@@ -10,5 +10,7 @@ from app.models.registration import RegistrationDocument
 from app.models.saved_posting import SavedPosting
 from app.models.session import SessionRow
 from app.models.user import User
+from app.models.verification import EmailToken
+from app.models.geo import GeoPlace
 
-__all__ = ["Base", "User", "Announcement", "JobPosting", "Application", "RegistrationDocument", "SessionRow", "AdminAudit", "SavedPosting", "CvFile", "Experience", "Education", "Certificate"]
+__all__ = ["Base", "User", "Announcement", "JobPosting", "Application", "RegistrationDocument", "SessionRow", "AdminAudit", "SavedPosting", "CvFile", "Experience", "Education", "Certificate", "EmailToken", "GeoPlace"]

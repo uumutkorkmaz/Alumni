@@ -69,3 +69,36 @@ if __name__ == "__main__":
     parser.add_argument("--seed", type=int, default=None, help="fixed random seed for repeatable data")
     args = parser.parse_args()
     seed(args.users, args.announcements, args.job_postings, args.fresh, args.seed)
+
+
+# --------------------------------------------------------------------------- demo careers (for the map, ddd.md 4.1.10)
+DEMO_CITIES = ["İstanbul"] * 6 + ["Ankara", "Ankara", "İzmir", "Bursa", "Kocaeli", "Antalya",
+                                  "Berlin", "Amsterdam", "Londra", "Münih", "Dubai"]
+DEMO_COMPANIES = ["Trendyol", "Getir", "Turkcell", "Garanti BBVA", "Aselsan", "Koç Holding", "SAP", "Microsoft",
+                  "Accenture", "Deloitte", "Hepsiburada", "Arçelik", "Türk Telekom", "Peak Games"]
+DEMO_TITLES = ["Data Analyst", "Software Engineer", "Business Analyst", "ERP Consultant", "Product Manager",
+               "Data Engineer", "IT Project Manager", "Business Intelligence Developer", "UX Researcher"]
+
+
+def demo_careers() -> int:
+    """Give the made-up seed graduates (example.com, example.net, example.org addresses) a city, company and
+    job title when they have none, so the map has something to show. Real accounts are never touched."""
+    import random
+
+    from sqlalchemy import text
+
+    from app.database.connection import get_engine
+
+    with get_engine().begin() as conn:
+        rows = conn.execute(text(
+            "SELECT id FROM users WHERE role = 'alumni' AND NULLIF(TRIM(city), '') IS NULL "
+            "AND (email LIKE '%@example.com' OR email LIKE '%@example.net' OR email LIKE '%@example.org') "
+            "AND email NOT LIKE 'test.%' ORDER BY id"
+        )).scalars().all()
+        for user_id in rows:
+            pick = random.Random(user_id)  # the same choice for the same person every time
+            conn.execute(
+                text("UPDATE users SET city = :c, company = :co, job_title = :t, updated_at = CURRENT_TIMESTAMP WHERE id = :id"),
+                {"c": pick.choice(DEMO_CITIES), "co": pick.choice(DEMO_COMPANIES), "t": pick.choice(DEMO_TITLES), "id": user_id},
+            )
+    return len(rows)

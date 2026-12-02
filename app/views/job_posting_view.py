@@ -133,7 +133,7 @@ def render_job_posting_list(
         "Careers &middot; Postings",
         "Jobs and <em>internships</em>",
         "Positions shared by the department and by graduates. A posting stays open until its deadline, or until it is closed.",
-        (new_button("New job posting") if policy.can_post() else "") + button("Applications", "/applications"),
+        (new_button("New job posting") if policy.can_post() else "") + button("On the map", "/map") + button("Applications", "/applications"),
     )}
     {error_box}
     {stats}

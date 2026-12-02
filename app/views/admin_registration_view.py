@@ -19,7 +19,10 @@ def _size(n: int | None) -> str:
 
 
 def _card(r: dict) -> str:
-    facts = [("Email", escape(r["email"])), ("Department", escape(r["department"]))]
+    verified = r.get("email_verified")
+    mark = ('<span class="badge ok">verified</span>' if verified
+            else '<span class="badge s-under_review">not verified yet</span>')
+    facts = [("Email", f'{escape(r["email"])} {mark}'), ("Department", escape(r["department"]))]
     if r["role"] in ("student", "alumni"):
         facts.append(("Expected graduation" if r["role"] == "student" else "Graduation year", str(r["graduation_year"])))
         facts.append(("Student number", escape(r["student_number"] or "–")))
@@ -50,8 +53,9 @@ def _card(r: dict) -> str:
       <div class="review-actions">
         <form method="post" action="/admin/registrations/{r["id"]}/approve" class="inline-form">
           <input type="hidden" name="name" value="{name}" />
-          <button type="submit" class="btn btn-primary btn-sm">Approve</button>
+          <button type="submit" class="btn btn-primary btn-sm"{"" if verified else ' disabled title="The person has not opened the verification link yet"'}>Approve</button>
         </form>
+        {"" if verified else '<span class="hint">Approve after the email is verified (the link in the mail we sent).</span>'}
         <form method="post" action="/admin/registrations/{r["id"]}/reject" class="reject-form">
           <input type="hidden" name="name" value="{name}" />
           <input type="text" name="reason" required minlength="3" maxlength="300"

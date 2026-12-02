@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Form
+from fastapi import HTTPException, APIRouter, Form
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 
 from app import policy
@@ -31,7 +31,10 @@ class AdminRegistrationController:
         return FileResponse(path, media_type=content_type, filename=original_name, content_disposition_type="inline")
 
     def approve(self, user_id: int, name: str = Form("")) -> RedirectResponse:
-        registration_model.approve(user_id)
+        try:
+            registration_model.approve(user_id)
+        except HTTPException as error:  # e.g. the email is not verified yet
+            return RedirectResponse(url=f"/admin/registrations?error={_q(str(error.detail))}", status_code=303)
         admin_model.audit(policy.actor(), "registration_approved", "user", user_id, name)
         return RedirectResponse(url=f"/admin/registrations?done=approved&name={_q(name)}", status_code=303)
 

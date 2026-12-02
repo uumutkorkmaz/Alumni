@@ -1372,3 +1372,77 @@ img.brand-mark { width: 34px; height: 34px; padding: 0; background: none; box-sh
   .nav-inner .nav-links { justify-self: center; }
   .nav-inner .nav-account { justify-self: end; }
 }
+
+/* Login: "remember me" and "forgot my password" on one line */
+.login-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; grid-column: 1 / -1; }
+.forgot-link { font-size: 14px; }
+/* Admin: mail log */
+.mail-log { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 12.5px; }
+.mail-log li { padding: 6px 0; border-top: 1px solid var(--border); overflow-wrap: anywhere; color: var(--muted); }
+.mail-log li:first-child { border-top: 0; }
+.mail-log li.mail-failed { color: var(--danger-soft); }
+
+/* ---------------------------------------------------------------- Map (OpenStreetMap + Leaflet, ddd.md 4.1.10) */
+.map-card { border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); overflow: hidden; }
+.map-toolbar { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; padding: 14px 18px; border-bottom: 1px solid var(--border); }
+.map-source { margin-left: auto; font-size: 12px; color: var(--muted); }
+.map-key { display: inline-block; width: 14px; height: 14px; border-radius: 50%; }
+.key-people { background: #439c86; box-shadow: 0 0 0 2px #8fd3bf inset; }
+.key-postings { border: 2px dashed #d4a537; }
+.map-note { margin: 0; padding: 10px 18px; font-size: 13px; color: var(--gold-light); background: rgba(184, 134, 11, 0.08); border-bottom: 1px solid var(--border); }
+.map { height: min(62vh, 560px); min-height: 360px; background: #0f1a18; }
+/* OpenStreetMap's light tiles, dimmed to sit in the dark design (the markers keep their own colours). */
+.map .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.82) contrast(0.9) saturate(0.55); }
+.map .leaflet-control-attribution { background: rgba(13, 22, 20, 0.8); color: var(--muted); }
+.map .leaflet-control-attribution a { color: var(--primary-light); }
+.map .leaflet-bar a { background: var(--panel-2); color: var(--text); border-color: var(--border); }
+.map .leaflet-popup-content-wrapper, .map .leaflet-popup-tip { background: var(--panel); color: var(--text); box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45); }
+.map-pop strong { font-family: var(--font-display); font-size: 16px; }
+.map-pop-sub { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin: 2px 0 8px; }
+.map-pop ul { list-style: none; margin: 0; padding: 0; max-height: 220px; overflow: auto; }
+.map-pop li { padding: 5px 0; border-top: 1px solid var(--border); }
+.map-pop li span { display: block; font-size: 12px; color: var(--muted); }
+.map-list-wrap { margin-top: 28px; }
+.map-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.map-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 14px; border: 1px solid var(--border);
+  border-radius: var(--radius-control); background: var(--panel); color: var(--text); font: inherit; cursor: pointer; text-align: left; }
+.map-row:hover { border-color: rgba(67, 156, 134, 0.5); }
+.map-row .mono { color: var(--muted); font-size: 12px; }
+.map-list { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); } .map-row .mono { white-space: nowrap; }
+/* Map markers: one per city (review). A green disc with the graduates' number; a dashed gold ring
+   hugging it when the city also has open postings; a gold disc for a city with only postings. */
+.mk-wrap { background: none; border: 0; display: grid; place-items: center; }
+.mk { display: grid; place-items: center; width: var(--s); height: var(--s); border-radius: 50%;
+  font: 600 11px/1 var(--font-sans, Inter, sans-serif); letter-spacing: 0; cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45); transition: transform var(--dur-fast) var(--ease-out); }
+.mk-people { background: #439c86; color: #0d1614; border: 2px solid #b5e3d5; }
+.mk-postings-only { background: #d4a537; color: #0d1614; border: 2px solid #f0d58a; }
+.mk-ring { outline: 2px dashed #d4a537; outline-offset: 2px; }
+.mk-wrap:hover .mk { transform: scale(1.12); }
+.map-pop-part + .map-pop-part { margin-top: 10px; }
+.map-pop-sub.sub-people { color: #8fd3bf; }
+.map-pop-sub.sub-postings { color: #d4a537; }
+.key-people { width: 14px; height: 14px; background: #439c86; border: 2px solid #b5e3d5; box-shadow: none; }
+.key-postings { width: 14px; height: 14px; border: 2px dashed #d4a537; }
+.map .leaflet-popup-content a { color: var(--primary-light); } .map .leaflet-popup-content a:hover { color: var(--text); } .map .leaflet-popup-close-button { color: var(--muted) !important; }
+/* MapLibre (vector map, labels in the chosen language): the dark OpenFreeMap style needs no filter. */
+.map .maplibregl-canvas { outline: none; }
+.map .maplibregl-ctrl-group { background: var(--panel-2); border: 1px solid var(--border); box-shadow: none; }
+.map .maplibregl-ctrl-group button { background-color: transparent; }
+.map .maplibregl-ctrl-group button + button { border-top: 1px solid var(--border); }
+.map .maplibregl-ctrl-icon { filter: invert(1) brightness(0.85); }
+.map .maplibregl-ctrl-attrib { background: rgba(13, 22, 20, 0.8) !important; color: var(--muted); }
+.map .maplibregl-ctrl-attrib a { color: var(--primary-light); }
+.map .maplibregl-ctrl-attrib-button { filter: invert(1); }
+.map-popup .maplibregl-popup-content { background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 12px;
+  padding: 14px 16px 12px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); font-family: var(--font-sans); }
+.map-popup .maplibregl-popup-tip { border-top-color: var(--panel) !important; border-bottom-color: var(--panel) !important; }
+.map-popup .maplibregl-popup-close-button { color: var(--muted); font-size: 18px; padding: 2px 8px; }
+.map-popup a { color: var(--primary-light); }
+.map-popup a:hover { color: var(--text); }
+.mk-wrap { cursor: pointer; }
+.map .maplibregl-ctrl-attrib-inner, .map .maplibregl-ctrl-attrib-inner * { color: var(--muted); }
+.map .maplibregl-ctrl-attrib-inner a { color: var(--primary-light); }
+.map .maplibregl-popup { z-index: 1000; }
+.map-popup a:focus:not(:focus-visible) { outline: none; box-shadow: none; }
+.map-popup .map-pop ul { max-height: 112px; }

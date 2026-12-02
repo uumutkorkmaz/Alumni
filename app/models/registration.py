@@ -298,7 +298,10 @@ def register(clean: dict, document: dict) -> tuple[dict | None, dict[str, str]]:
         if "email" in errors:  # the same person: the email message says it all
             errors.pop("student_number", None)
         if not errors and reapplying is not None:
-            return _reapply(reapplying, clean, document)
+            account, errors = _reapply(reapplying, clean, document)
+            if account:
+                _send_verification(account)
+            return account, errors
     if errors:
         return None, errors
 
@@ -336,7 +339,17 @@ def register(clean: dict, document: dict) -> tuple[dict | None, dict[str, str]]:
     account = dict(user)
     account["created_at"] = account["created_at"].strftime("%Y-%m-%d %H:%M")
     account["application_count"] = 1
+    _send_verification(account)
     return account, {}
+
+
+def _send_verification(account: dict) -> None:
+    """The mail that asks the new (or returning) applicant to verify their email (ddd.md 4.1.9)."""
+    from app.models import verification
+    from app.services import notifications
+
+    token = None if verification.is_verified(account["id"]) else verification.new_token(account["id"])
+    notifications.registration_received(account, token, account.get("application_count", 1))
 
 
 def _reapply(user_id: int, clean: dict, document: dict) -> tuple[dict | None, dict[str, str]]:
@@ -413,7 +426,8 @@ def application_status(email: str) -> dict | None:
     """For the status page a pending or rejected person sees after signing in with the right password."""
     with get_engine().connect() as conn:
         row = conn.execute(text(
-            "SELECT name, email, role, status, rejection_reason, application_count, consent_at, created_at, reviewed_at "
+            "SELECT name, email, role, status, rejection_reason, application_count, consent_at, created_at, reviewed_at, "
+            "email_verified_at IS NOT NULL AS email_verified "
             "FROM users WHERE lower(email) = :e AND status IN ('pending', 'rejected')"
         ), {"e": (email or "").strip().lower()}).mappings().first()
     if row is None:
@@ -442,7 +456,8 @@ def rejection_info(email: str) -> dict | None:
 # --------------------------------------------------------------------------- review (admin)
 PENDING_SQL = text(
     "SELECT u.id, u.name, u.email, u.role, u.status, u.graduation_year, u.department, u.student_number, "
-    "u.title, u.position, u.created_at, d.original_name, d.content_type, d.size_bytes, d.file_deleted_at "
+    "u.title, u.position, u.created_at, u.email_verified_at IS NOT NULL AS email_verified, "
+    "d.original_name, d.content_type, d.size_bytes, d.file_deleted_at "
     "FROM users u LEFT JOIN registration_documents d ON d.user_id = u.id "
     "WHERE u.status = 'pending' ORDER BY u.created_at, u.id"
 )
@@ -496,6 +511,10 @@ def _decide(user_id: int, status: str, reason: str | None) -> dict:
             raise HTTPException(status_code=404, detail="User not found")
         if current != "pending":
             raise HTTPException(status_code=409, detail=f"This account is already {current}")
+        if status == "active" and not conn.execute(
+            text("SELECT email_verified_at IS NOT NULL FROM users WHERE id = :id"), {"id": user_id}
+        ).scalar_one():
+            raise HTTPException(status_code=409, detail="The email address is not verified yet")
         conn.execute(
             text(
                 "UPDATE users SET status = :status, rejection_reason = :reason, reviewed_at = CURRENT_TIMESTAMP, "
@@ -513,7 +532,23 @@ def _decide(user_id: int, status: str, reason: str | None) -> dict:
     # The document is not needed after the decision (KVKK): remove the file, keep the record.
     if stored:
         (UPLOAD_DIR / stored).unlink(missing_ok=True)
+    _send_decision(user_id, status, reason)
     return {"id": user_id, "status": status, "rejection_reason": reason}
+
+
+def _send_decision(user_id: int, status: str, reason: str | None) -> None:
+    from app.services import notifications
+
+    with get_engine().connect() as conn:
+        user = conn.execute(
+            text("SELECT name, email, role, application_count FROM users WHERE id = :id"), {"id": user_id}
+        ).mappings().first()
+    if user is None:
+        return
+    if status == "active":
+        notifications.registration_approved(dict(user))
+    else:
+        notifications.registration_rejected(dict(user), reason or "", max(0, MAX_APPLICATIONS - user["application_count"]))
 
 
 def approve(user_id: int) -> dict:

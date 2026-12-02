@@ -137,7 +137,49 @@ def create_application(user_id: int, job_posting_id: int, cover_letter: str | No
             session.rollback()
             raise HTTPException(status_code=409, detail="This user has already applied to this job posting")
         session.refresh(application)
-        return _to_dict(application)
+        result = _to_dict(application)
+    notify_new_application(result["id"])
+    return result
+
+
+# --------------------------------------------------------------------------- emails (ddd.md 4.1.9)
+def _parties(application_id: int):
+    """The applicant, the poster (None for a department posting) and the posting of an application."""
+    with get_engine().connect() as conn:
+        row = conn.execute(text(
+            "SELECT a.status, j.id AS posting_id, j.title, u.id AS applicant_id, u.name AS applicant_name, "
+            "u.email AS applicant_email, p.id AS poster_id, p.name AS poster_name, p.email AS poster_email "
+            "FROM applications a JOIN job_postings j ON j.id = a.job_posting_id JOIN users u ON u.id = a.user_id "
+            "LEFT JOIN users p ON p.id = j.posted_by_user_id WHERE a.id = :id"
+        ), {"id": application_id}).mappings().first()
+    if row is None:
+        return None, None, None, None
+    applicant = {"id": row["applicant_id"], "name": row["applicant_name"], "email": row["applicant_email"]}
+    poster = ({"id": row["poster_id"], "name": row["poster_name"], "email": row["poster_email"]}
+              if row["poster_id"] else None)
+    return applicant, poster, {"id": row["posting_id"], "title": row["title"]}, row["status"]
+
+
+def notify_new_application(application_id: int) -> None:
+    from app.services import notifications
+
+    applicant, poster, posting, _ = _parties(application_id)
+    if poster and applicant and poster["id"] != applicant["id"]:
+        notifications.application_received(poster, applicant, posting)
+
+
+def notify_status_change(application_id: int, old_status: str | None) -> None:
+    """After a status change: the applicant hears about a decision; the poster hears about a withdrawal."""
+    from app.services import notifications
+
+    applicant, poster, posting, status = _parties(application_id)
+    if applicant is None or status == old_status:
+        return
+    if status == "withdrawn":
+        if poster and poster["id"] != applicant["id"]:
+            notifications.application_withdrawn(poster, applicant, posting)
+    elif status != "submitted":
+        notifications.application_status(applicant, posting, status)
 
 
 def get_applications(user_id: int | None = None, job_posting_id: int | None = None) -> list[dict]:
@@ -165,12 +207,15 @@ def update_application(
 ) -> dict:
     with Session(get_engine()) as session:
         application = _find(session, application_id, user_id, job_posting_id)
+        old_status = application.status
         for key, value in data.model_dump(exclude_unset=True).items():
             setattr(application, key, value)
         application.updated_at = func.current_timestamp()
         session.commit()
         session.refresh(application)
-        return _to_dict(application)
+        result = _to_dict(application)
+    notify_status_change(application_id, old_status)
+    return result
 
 
 def delete_application(application_id: int, user_id: int | None = None, job_posting_id: int | None = None) -> None:

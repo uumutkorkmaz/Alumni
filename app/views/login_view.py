@@ -50,7 +50,8 @@ def render_login_page(email: str, next_url: str, error: str) -> str:
             <input id="password" name="password" type="password" maxlength="128" autocomplete="current-password" required />
             <button type="button" class="btn btn-ghost btn-sm" data-show-password aria-label="Şifreyi göster" data-t-show="Göster" data-t-hide="Gizle">Göster</button>
           </div></div>
-        <label class="check"><input type="checkbox" name="remember" value="1" /> Beni hatırla (30 gün)</label>
+        <div class="login-row"><label class="check"><input type="checkbox" name="remember" value="1" /> Beni hatırla (30 gün)</label>
+          <a class="forgot-link" href="/forgot-password">Şifremi unuttum</a></div>
         <div class="form-actions"><button type="submit" class="btn btn-primary">Giriş yap <span class="arrow" aria-hidden="true">&rarr;</span></button></div>
       </form>
       <hr class="divider" />

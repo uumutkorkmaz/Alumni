@@ -126,7 +126,7 @@ def user_for_token(token: str | None) -> dict | None:
     with get_engine().connect() as conn:
         row = conn.execute(
             text(
-                f"SELECT s.id AS session_id, s.last_seen_at, {USER_COLUMNS} FROM sessions s "
+                f"SELECT s.id AS session_id, s.last_seen_at, {USER_COLUMNS}, u.photo_updated_at FROM sessions s "
                 "JOIN users u ON u.id = s.user_id "
                 "WHERE s.token_hash = :hash AND s.expires_at > CURRENT_TIMESTAMP AND u.status = 'active'"
             ),
@@ -137,7 +137,7 @@ def user_for_token(token: str | None) -> dict | None:
     if (datetime.now() - row["last_seen_at"]).total_seconds() > 60:
         with get_engine().begin() as conn:
             conn.execute(text("UPDATE sessions SET last_seen_at = CURRENT_TIMESTAMP WHERE id = :id"), {"id": row["session_id"]})
-    return {k: row[k] for k in ("id", "name", "email", "role", "status", "department")}
+    return {k: row[k] for k in ("id", "name", "email", "role", "status", "department", "photo_updated_at")}
 
 
 def logout(token: str | None) -> None:

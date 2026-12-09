@@ -7,7 +7,7 @@ SIGNED_IN = ("student", "alumni", "academic", "staff", "admin")
 MENU = [
     ("/", "Home", EVERYONE, {}),
     ("/about", "About", ("guest",), {}),
-    ("/users", "Users", SIGNED_IN, {"student": "Graduates", "alumni": "Graduates"}),
+    ("/users", "Users", SIGNED_IN, {}),
     ("/announcements", "Announcements", SIGNED_IN, {}),
     ("/job-postings", "Job Postings", SIGNED_IN, {}),
     ("/map", "Map", SIGNED_IN, {}),
@@ -22,8 +22,8 @@ def menu_for(role: str | None) -> list[tuple[str, str]]:
     who = role or "guest"
     return [(href, labels.get(who, label)) for href, label, roles, labels in MENU if who in roles]
 
-# The AT mark (brand.md §3): Istanbul University green, Midnight Ink letters, a gold hairline.
-FAVICON = "/static/logo-mark.svg"  # the gate and the cap (brand.md §3)
+# The İz mark (brand.md §3): a gold point with two open rings, the trace a graduate leaves.
+FAVICON = "/static/favicon.svg"  # the mark on a dark tile, readable on any tab bar
 
 # Source Serif 4 (headings, numbers), Inter (interface), IBM Plex Mono (labels, ids). See DESIGN.md §3.
 FONTS = (
@@ -42,6 +42,21 @@ FONTS = (
 # (Delete confirmations are inline onsubmit handlers on the forms.)
 SCRIPT = """
 <script>
+// Phone menu: the button opens the panel with the links and the account; closes on a link tap, Escape or a second tap.
+(function () {
+  var nav = document.querySelector('.site-nav'), btn = nav && nav.querySelector('.nav-toggle');
+  if (!btn) return;
+  function set(open) { nav.classList.toggle('is-open', open); btn.setAttribute('aria-expanded', open ? 'true' : 'false'); }
+  btn.addEventListener('click', function () { set(!nav.classList.contains('is-open')); });
+  nav.querySelectorAll('.nav-panel a').forEach(function (a) { a.addEventListener('click', function () { set(false); }); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && nav.classList.contains('is-open')) { set(false); btn.focus(); } });
+  window.matchMedia('(min-width: 901px)').addEventListener('change', function () { set(false); });
+})();
+// The side menu is a scrolling strip on phones: bring the current tab into view.
+document.querySelectorAll('.admin-nav').forEach(function (strip) {
+  var cur = strip.querySelector('.active, [aria-current]');
+  if (cur && strip.scrollWidth > strip.clientWidth) strip.scrollLeft = cur.offsetLeft - (strip.clientWidth - cur.offsetWidth) / 2;
+});
 // Phones show each table row as a card: every cell gets its column name from the table head.
 document.querySelectorAll('.table-wrap table').forEach(function (table) {
   var heads = Array.prototype.map.call(table.querySelectorAll('thead th'), function (th) { return th.textContent.trim(); });
@@ -243,12 +258,14 @@ def _account(active: str) -> str:
             f'<a{login_cls} href="/login">Giriş yap</a>'
             f'<a class="nav-cta{" active" if active == "/register" else ""}" href="/register">Kayıt ol</a>'
         )
+    from app.views.avatar import avatar
+
     first = escape(user["name"].split()[0] if user["name"].split() else user["name"])
     return (
         '<div class="nav-user">'
         f'<a class="nav-me{" active" if active == "/me" else ""}" href="/me" title="My account: {escape(user["name"])}">'
-        f'<span class="avatar" aria-hidden="true">{initials(user["name"])}</span>'
-        f'<span class="nav-me-text"><b>{first}</b><small>{ROLE_LABELS[user["role"]]}</small></span></a>'
+        + avatar(user["id"], user["name"], user.get("photo_updated_at"), "xs", "nav-avatar")
+        + f'<span class="nav-me-text"><b>{first}</b><small>{ROLE_LABELS[user["role"]]}</small></span></a>'
         '<form method="post" action="/logout" class="inline-form">'
         '<button type="submit" class="btn btn-ghost btn-sm">Çıkış</button></form>'
         "</div>"
@@ -280,12 +297,18 @@ def render_nav(active: str) -> str:
     return f"""
   <header class="site-nav">
     <div class="nav-inner">
-      <a class="brand" href="/" aria-label="Alumni Tracking, home">
+      <a class="brand" href="/" aria-label="İz, home">
         <img class="brand-mark" src="/static/logo-mark.svg" width="34" height="34" alt="" />
-        <span class="brand-name"><b>Alumni Tracking</b><small>İÜ &middot; İKTİSAT &middot; YBS</small></span>
+        <span class="brand-word">İz</span>
+        <span class="brand-tag"><i>Every graduate leaves a trace</i><small>İÜ &middot; İKTİSAT &middot; YBS</small></span>
       </a>
-      <nav class="nav-links" aria-label="Main">{links}</nav>
-      <div class="nav-account">{_lang_switch()}{_account(active)}</div>
+      <button type="button" class="nav-toggle" aria-expanded="false" aria-controls="nav-panel" aria-label="Menu">
+        <span class="nav-toggle-bars" aria-hidden="true"></span>
+      </button>
+      <div class="nav-panel" id="nav-panel">
+        <nav class="nav-links" aria-label="Main">{links}</nav>
+        <div class="nav-account">{_lang_switch()}{_account(active)}</div>
+      </div>
     </div>
   </header>"""
 
@@ -303,7 +326,7 @@ def render_page(
     from app.views.ai_view import widget
 
     width = " narrow" if narrow else " wide" if wide else ""  # wide: pages with a side menu (admin, /me)
-    page_title = "Alumni Tracking System" if title == "Home" else f"{escape(title)} · Alumni Tracking"
+    page_title = "İz · Every graduate leaves a trace" if title == "Home" else f"{escape(title)} · İz"
     return i18n.translate_html(f"""<!DOCTYPE html>
 <html lang="{i18n.lang()}">
 <head>
@@ -314,6 +337,8 @@ def render_page(
   <link rel="icon" href="{FAVICON}" type="image/svg+xml" />
   {FONTS}
   <link rel="stylesheet" href="/static/app.css" />
+  <link rel="stylesheet" href="/static/people.css" />
+  <link rel="stylesheet" href="/static/feed.css" />
 </head>
 <body>
   {render_nav(active)}

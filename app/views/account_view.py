@@ -5,6 +5,7 @@ from html import escape
 
 from app.models.user import APPLICANT_ROLES, AUTHOR_ROLES, POSTER_ROLES, ROLE_LABELS
 from app.views.job_posting_view import EMPLOYMENT_TYPES, is_open
+from app.views.avatar import avatar
 from app.views.layout import button, initials, page_hero, plural, render_page, section_head, stat_tiles
 
 ACTIVE = "/me"
@@ -193,7 +194,7 @@ def _input(key: str, values: dict, errors: dict, hint: str = "", type_: str = "t
 
 
 def render_me_profile(user: dict, profile: dict, values: dict | None = None, errors: dict | None = None,
-                      done: str = "", error: str = "", sections: dict | None = None, cv: dict | None = None) -> str:
+                      done: str = "", error: str = "", sections: dict | None = None, cv: dict | None = None, photo=None) -> str:
     values = values if values is not None else profile
     errors = errors or {}
     role = profile["role"]
@@ -240,7 +241,7 @@ def render_me_profile(user: dict, profile: dict, values: dict | None = None, err
       <div class="card-head"><h2>Career profile</h2><span class="label-mono">you can change these</span></div>
       {form}
     </section>"""
-    content += _cv_card(user, cv) + _profile_sections(sections or {})
+    content = _photo_card(user, photo) + content + _cv_card(user, cv) + _profile_sections(sections or {})
     lead = f'What other members see about you. <a href="/users/{user["id"]}">See your public profile</a>.'
     return account_shell(user, "profile", "My <em>profile</em>", lead, content, done, error)
 
@@ -574,4 +575,23 @@ def _cv_card(user: dict, cv: dict | None) -> str:
         <button type="submit" class="btn btn-ghost btn-sm">{"Replace CV" if cv else "Upload CV"}</button>
       </form>
       <p class="hint">PDF, at most 5 MB. A new CV replaces this one; applications you already sent keep the CV they were sent with.</p>
+    </section>"""
+
+
+def _photo_card(user: dict, photo) -> str:
+    remove = _post("/me/photo/remove", _btn("Remove photo"), "Remove your profile photo?") if photo else ""
+    return f"""
+    <section class="card me-card photo-card" id="photo" data-reveal>
+      <div class="card-head"><h2>Profile photo</h2><span class="label-mono">seen by every signed-in member</span></div>
+      <div class="photo-edit">
+        {avatar(user["id"], user["name"], photo, "xl")}
+        <div class="photo-controls">
+          <form method="post" action="/me/photo" enctype="multipart/form-data" class="cv-upload">
+            <input type="file" name="photo" accept="image/jpeg,image/png,image/webp" required aria-label="Photo file (JPEG, PNG or WebP)" />
+            <button type="submit" class="btn btn-ghost btn-sm">{"Replace photo" if photo else "Upload photo"}</button>
+          </form>
+          {remove}
+          <p class="hint">JPEG, PNG or WebP, at most 2 MB. A square picture of your face works best.</p>
+        </div>
+      </div>
     </section>"""

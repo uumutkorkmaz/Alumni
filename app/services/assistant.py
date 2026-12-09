@@ -18,7 +18,7 @@ def _language() -> str:
 
 def _system(extra: str) -> dict:
     return {"role": "system", "content": (
-        "You are the career assistant of the Alumni Tracking System of Istanbul University, Faculty of Economics, "
+        "You are the career assistant of İz, the alumni network of Istanbul University, Faculty of Economics, "
         "Management Information Systems (MIS / YBS). You help students and graduates with jobs, internships, CVs and "
         f"careers, and the people who publish job postings. Answer in {_language()}. Be concrete, friendly and short. "
         "Never invent job postings, people, companies or facts that are not in the data you are given; when you do "

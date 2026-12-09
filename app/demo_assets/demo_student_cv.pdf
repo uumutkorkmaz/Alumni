@@ -1,0 +1,50 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> >>
+endobj
+4 0 obj
+<< /Length 1283 >>
+stream
+BT /F2 16 Tf 50 772 Td (Curriculum Vitae) Tj ET
+BT /F1 11 Tf 50 754 Td (Management Information Systems student, Istanbul University \(3rd year, graduating 2027\)) Tj ET
+BT /F2 12 Tf 50 724 Td (Skills) Tj ET
+BT /F1 11 Tf 50 706 Td (SQL \(PostgreSQL, joins, window functions\), Python \(pandas, matplotlib\), Excel \(pivot tables, VLOOKUP\)) Tj ET
+BT /F1 11 Tf 50 688 Td (Power BI \(dashboards, DAX basics\), Git, basic HTML/CSS) Tj ET
+BT /F2 12 Tf 50 658 Td (Projects) Tj ET
+BT /F1 11 Tf 50 640 Td (Sales dashboard \(course project, 2026\): cleaned 50k rows of sales data with Python, built a Power BI) Tj ET
+BT /F1 11 Tf 50 622 Td (dashboard with monthly KPIs and presented it to the class.) Tj ET
+BT /F1 11 Tf 50 604 Td (Alumni tracking web app \(team of 3\): FastAPI and PostgreSQL; I designed the database tables.) Tj ET
+BT /F2 12 Tf 50 574 Td (Experience) Tj ET
+BT /F1 11 Tf 50 556 Td (Volunteer, university IT club \(2025-now\): organised two SQL workshops for first-year students.) Tj ET
+BT /F2 12 Tf 50 526 Td (Courses and certificates) Tj ET
+BT /F1 11 Tf 50 508 Td (Database Management \(A\), Statistics \(B+\), Google Data Analytics certificate \(in progress\)) Tj ET
+BT /F2 12 Tf 50 478 Td (Languages) Tj ET
+BT /F1 11 Tf 50 460 Td (Turkish \(native\), English \(B2\)) Tj ET
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+6 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+endobj
+xref
+0 7
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000251 00000 n 
+0000001586 00000 n 
+0000001683 00000 n 
+trailer
+<< /Size 7 /Root 1 0 R >>
+startxref
+1785
+%%EOF

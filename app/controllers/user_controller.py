@@ -1,8 +1,9 @@
 from fastapi import APIRouter, Form, HTTPException
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from pydantic import ValidationError
 
 from app import policy
+from app.images import picture_response
 from app.models import profile as profile_model
 from app.models import registration as registration_model
 from app.models import user as user_model
@@ -27,6 +28,7 @@ class UserController:
         self.router = APIRouter(prefix="/users", tags=["User"])
         self.router.add_api_route("", self.list, methods=["GET"])
         self.router.add_api_route("", self.create, methods=["POST"])
+        self.router.add_api_route("/{user_id}/photo", self.photo, methods=["GET"])
         self.router.add_api_route("/{user_id}", self.get, methods=["GET"])
         self.router.add_api_route("/{user_id}/edit", self.edit_form, methods=["GET"])
         self.router.add_api_route("/{user_id}/edit", self.update, methods=["POST"])
@@ -55,6 +57,14 @@ class UserController:
             raise HTTPException(status_code=422, detail=error.errors(include_url=False, include_context=False))
         user_model.create_user(data)
         return RedirectResponse(url="/users", status_code=303)
+
+    def photo(self, user_id: int, v: str = "") -> Response:
+        """GET /users/{id}/photo -> the profile photo (signed-in members only, see the auth middleware)."""
+        found = profile_model.photo_of(user_id)
+        if found is None:
+            raise HTTPException(status_code=404, detail="No photo")
+        content, kind, _stamp = found
+        return picture_response(content, kind, v)
 
     def get(self, user_id: int) -> HTMLResponse:
         """GET /users/{id} -> detail page (R)."""

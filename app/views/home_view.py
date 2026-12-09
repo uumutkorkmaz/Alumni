@@ -1,5 +1,6 @@
 from html import escape
 
+from app.auth import me
 from app.views.layout import render_page
 
 EMPLOYMENT_TYPES_TR = {
@@ -67,7 +68,13 @@ def _announcements(announcements: list[dict] | None) -> str:
     items = "".join(
         f'<li><a class="home-item" href="/announcements/{a["id"]}">'
         f'<span class="home-item-title">{escape(a["title"])}</span>'
-        f'<span class="home-item-meta">{escape(a["author"])} &middot; {a["created_at"]:%Y-%m-%d}</span></a></li>'
+        f'<span class="home-item-meta">{escape(a["author"])} &middot; {a["created_at"]:%Y-%m-%d}</span>'
+        + (
+            f'<span class="home-item-side"><img class="home-thumb" alt="" loading="lazy" '
+            f'src="/announcements/{a["id"]}/image?v={int(a["updated_at"].timestamp())}" /></span>'
+            if a.get("has_image") and me() else ""  # pictures are for signed-in visitors
+        )
+        + "</a></li>"
         for a in announcements
     )
     return f'<ul class="home-list">{items}</ul>'
@@ -99,7 +106,7 @@ def render_home(data: dict | None) -> str:
         <h1>Mezunlar, iş ilanları ve başvurular <em>tek yerde</em></h1>
         <span class="faculty-line" aria-hidden="true"></span>
         <p class="lead">
-          Alumni Tracking System, Yönetim Bilişim Sistemleri mezunlarını kaydeder,
+          İz, Yönetim Bilişim Sistemleri mezunlarını kaydeder,
           bölüm duyurularını ve mezunların paylaştığı iş ilanlarını yayınlar,
           başvuruları baştan sona takip eder.
         </p>

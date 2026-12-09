@@ -140,6 +140,7 @@ RULES: list[tuple[set[str], re.Pattern, Check]] = [
     ({"POST"}, re.compile(r"^/(api/)?announcements/?$"), roles(*EDITORS)),
     ({"GET", "POST"}, re.compile(r"^/announcements/(\d+)/(edit|delete)$"), announcement_owner),
     ({"PUT", "PATCH", "DELETE"}, re.compile(r"^/api/announcements/(\d+)$"), announcement_owner),
+    ({"POST", "DELETE"}, re.compile(r"^/api/announcements/(\d+)/image$"), announcement_owner),
     # applications (before the job posting rules: /job-postings/{id}/apply is an application)
     ({"POST"}, re.compile(r"^/job-postings/(\d+)/apply$"), roles(*APPLICANTS)),
     ({"POST"}, re.compile(r"^/(api/)?applications/?$"), roles(*APPLICANTS)),

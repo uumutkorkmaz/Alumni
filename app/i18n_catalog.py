@@ -23,7 +23,6 @@ EN_TO_TR: dict[str, str] = {
     "API Docs": "API",
     "Admin panel": "Yönetim",
     "Main": "Ana menü",
-    "Alumni Tracking, home": "Alumni Tracking, ana sayfa",
     "YBSB3001 — Web Programming": "YBSB3001 — Web Programlama",
     "Filter this list...": "Bu listede ara...",
     "Filter this list": "Bu listede ara",
@@ -784,7 +783,7 @@ EN_TO_TR_PATTERNS: list[tuple[str, str]] = [
     (r"You reached today's limit of (\d+) AI requests\. Try again tomorrow\.", "Bugünkü {0} yapay zeka isteği sınırına ulaştın. Yarın tekrar dene."),
     (r"(\d+) requests per person", "Kişi başına günde {0} istek"),
     (r"The cache was cleared \((\d+) answers\)\.", "Önbellek temizlendi ({0} yanıt)."),
-    (r"(.+) · Alumni Tracking", "{0} · Alumni Tracking"),
+    (r"(.+) · İz", "{0} · İz"),
     (r"Admin · (.+)", "Yönetim · {0}"),
     (r"My account · (.+)", "Hesabım · {0}"),
     (r"My account: (.+)", "Hesabım: {0}"),
@@ -889,8 +888,8 @@ TR_TO_EN: dict[str, str] = {
         "Istanbul University · Faculty of Economics · Management Information Systems",
     # home
     "İstanbul Üniversitesi · İktisat Fakültesi · YBS": "Istanbul University · Faculty of Economics · MIS",
-    "Alumni Tracking System, Yönetim Bilişim Sistemleri mezunlarını kaydeder, bölüm duyurularını ve mezunların paylaştığı iş ilanlarını yayınlar, başvuruları baştan sona takip eder.":
-        "Alumni Tracking System records Management Information Systems graduates, publishes the department's announcements and the job postings graduates share, and follows applications from start to finish.",
+    "İz, Yönetim Bilişim Sistemleri mezunlarını kaydeder, bölüm duyurularını ve mezunların paylaştığı iş ilanlarını yayınlar, başvuruları baştan sona takip eder.":
+        "İz records Management Information Systems graduates, publishes the department's announcements and the job postings graduates share, and follows applications from start to finish.",
     "Açık ilanları gör": "See open postings",
     "Kaydırın: kapıdan içeri girin": "Scroll: walk in through the gate",
     "Beyazıt · Ana kapı": "Beyazıt · Main gate",
@@ -937,8 +936,8 @@ TR_TO_EN: dict[str, str] = {
     "Henüz duyuru yok.": "No announcements yet.",
     # about
     "Proje · YBSB3001": "Project · YBSB3001",
-    "Alumni Tracking System, İstanbul Üniversitesi İktisat Fakültesi Yönetim Bilişim Sistemleri (YBS) mezunlarının kariyer bilgilerini takip etmek amacıyla Web Programming (YBSB3001) dersi kapsamında geliştirilen bir web uygulamasıdır.":
-        "Alumni Tracking System is a web application built in the Web Programming (YBSB3001) course to follow the careers of Management Information Systems (MIS) graduates of Istanbul University's Faculty of Economics.",
+    "İz, İstanbul Üniversitesi İktisat Fakültesi Yönetim Bilişim Sistemleri (YBS) mezunlarının kariyer bilgilerini takip etmek amacıyla Web Programming (YBSB3001) dersi kapsamında geliştirilen bir web uygulamasıdır.":
+        "İz is a web application built in the Web Programming (YBSB3001) course to follow the careers of Management Information Systems (MIS) graduates of Istanbul University's Faculty of Economics.",
     "Ana sayfa": "Home",
     "Proje özeti": "Project summary",
     "Ders": "Course",
@@ -1129,7 +1128,7 @@ TR_TO_EN_HTML: list[tuple[str, str]] = [
 ]
 
 TR_TO_EN_PATTERNS: list[tuple[str, str]] = [
-    (r"(.+) · Alumni Tracking", "{0} · Alumni Tracking"),
+    (r"(.+) · İz", "{0} · İz"),
     (r"(\d+) tanesi açık", "{0} open"),
     (r"Son başvuru (.+)", "Deadline {0}"),
     (r"@(.+) e-postasıyla", "with an @{0} email"),
@@ -1149,3 +1148,13 @@ TR_TO_EN_PATTERNS: list[tuple[str, str]] = [
     (r"Kayıt gönderilmedi: (\d+) alanda düzeltme gerekiyor\. Şifreleri ve belgeyi yeniden girin\.",
      "The registration was not sent: {0} field(s) need a fix. Enter the passwords and the document again."),
 ]
+
+
+# --------------------------------------------------------------------------- parts kept in their own files
+from app import i18n_feed, i18n_more, i18n_people  # noqa: E402
+
+for _part in (i18n_people, i18n_feed, i18n_more):
+    EN_TO_TR.update(_part.EN_TO_TR)
+    TR_TO_EN.update(_part.TR_TO_EN)
+    EN_TO_TR_PATTERNS.extend(_part.EN_TO_TR_PATTERNS)
+    TR_TO_EN_PATTERNS.extend(_part.TR_TO_EN_PATTERNS)

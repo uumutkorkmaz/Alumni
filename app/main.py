@@ -56,7 +56,7 @@ async def lifespan(_app):
     yield
 
 
-app = FastAPI(title="Alumni Tracking System", lifespan=lifespan)
+app = FastAPI(title="İz · Alumni Tracking System", lifespan=lifespan)
 # The middleware added last runs outermost. From the inside out: auth (who is signed in, may they
 # reach this address; ddd.md 4.1.3), 404 guardian, 5xx guardian (it also catches a failure inside
 # the ones within it), logger (it logs the final answer).

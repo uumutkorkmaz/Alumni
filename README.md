@@ -1,6 +1,8 @@
-<p align="center"><img src="app/static/logo-mark.svg" width="88" alt="Alumni Tracking logo: a gateway arch with a graduation cap" /></p>
+<p align="center"><img src="app/static/favicon.svg" width="88" alt="İz logo: a gold point with two open rings around it" /></p>
 
-# Alumni Tracking System
+# İz · Alumni Tracking System
+
+> *Her mezun bir iz bırakır.* · *Every graduate leaves a trace.*
 
 **Live site:** https://alumni-tracking-679i.onrender.com (free hosting: after 15 minutes without visitors the first page takes about a minute to wake up; see [Deployment](#deployment-render--neon)).
 
@@ -163,14 +165,16 @@ HTML forms can only send GET and POST, so update and delete use POST sub-routes;
 
 | Method | Path | Description |
 | --- | --- | --- |
-| GET | `/users` | Students and graduates as a class album of photo cards, academic and administrative staff listed under it (or everyone in a table with their role, one click away) + create form with the role (`User` tag in Swagger) |
+| GET | `/users` | The **Users** page: graduates first, then students, then academic and administrative staff, each under a large heading, as cards with the person's profile photo (or initials); after the graduates a link to the map of where they work (or everyone in a table with their role, one click away) + create form with the role (`User` tag in Swagger) |
+| GET | `/users/{id}/photo` | A member's profile photo (JPEG, PNG or WebP; cached for a day per version) |
 | POST | `/users` | Create a user (form submit) |
 | GET | `/users/{id}` | User detail page |
 | GET | `/users/{id}/edit` | Edit form |
 | POST | `/users/{id}/edit` | Update a user |
 | POST | `/users/{id}/delete` | Delete a user |
-| GET | `/announcements` | Announcement list + create form (`Announcement` tag in Swagger) |
-| POST | `/announcements` | Create an announcement (form submit) |
+| GET | `/announcements` | The **news feed**: posts as cards with an optional picture, author photo and relative time, newest first; a composer at the top for academics, staff and admins (`Announcement` tag in Swagger) |
+| POST | `/announcements` | Create an announcement, optionally with a picture (multipart form; JPEG, PNG or WebP, at most 4 MB) |
+| GET | `/announcements/{id}/image` | The picture of a post |
 | GET | `/announcements/{id}` | Announcement detail page |
 | GET | `/announcements/{id}/edit` | Edit form |
 | POST | `/announcements/{id}/edit` | Update an announcement |
@@ -187,7 +191,7 @@ HTML forms can only send GET and POST, so update and delete use POST sub-routes;
 | POST | `/applications/{id}/status` | Change the status of an application |
 | POST | `/applications/{id}/delete` | Delete (withdraw) an application |
 
-Every page shares one navbar (Home, About, Users, Announcements, Job Postings, Applications, API Docs) and one stylesheet (`app/static/app.css`), and works on phone screens too. List pages have a filter box that narrows the table as you type, a `+ New ...` button that jumps to the create form, and a confirmation question before anything is deleted. Status values use coloured badges; a refused action shows a red message at the top of the page. User-supplied text is escaped on every page.
+Every page shares one navbar (Home, About, Users, Announcements, Job Postings, Applications, API Docs) and the stylesheets in `app/static/` (`app.css`, plus `people.css` for photos and the users page and `feed.css` for the news feed). On phones the menu folds into a menu button and the pages are laid out for narrow screens. List pages have a filter box that narrows the table as you type, a `+ New ...` button that jumps to the create form, and a confirmation question before anything is deleted. Status values use coloured badges; a refused action shows a red message at the top of the page. User-supplied text is escaped on every page.
 
 ### JSON API (Postman / Swagger)
 
@@ -212,6 +216,8 @@ Every page shares one navbar (Home, About, Users, Announcements, Job Postings, A
 | PUT | `/api/announcements/{id}` | Replace an announcement (all fields required) |
 | PATCH | `/api/announcements/{id}` | Partially update an announcement |
 | DELETE | `/api/announcements/{id}` | Delete an announcement |
+| POST | `/api/announcements/{id}/image` | Add or replace the post's picture (multipart `file`; author or admin) |
+| DELETE | `/api/announcements/{id}/image` | Remove the post's picture (author or admin) |
 | GET | `/api/job-postings` | List all job postings (`ApiJobPosting` tag, direct route) |
 | POST | `/api/job-postings` | Create a job posting (`posted_by_user_id` in the body, or `null`) |
 | GET | `/api/job-postings/{id}` | Get a single job posting |
@@ -485,7 +491,7 @@ Every signed-in person has their own pages under `/me`; click your name at the r
 | Page | Who | What |
 | --- | --- | --- |
 | `/me` | everyone | Your numbers, shortcuts, profile completeness, open postings for you |
-| `/me/profile` | everyone | Account details (read only) and your career profile: company, job title, city, LinkedIn, about you |
+| `/me/profile` | everyone | Account details (read only), your **profile photo** (upload JPEG/PNG/WebP up to 2 MB, or remove it; also `POST`/`DELETE /api/me/photo`) and your career profile: company, job title, city, LinkedIn, about you |
 | `/me/applications` | student, graduate | Your applications and their status; change the letter, withdraw |
 | `/me/saved` | student, graduate | Postings you saved with **Save** on a posting |
 | `/me/postings` | graduate, academic, staff, admin | Your postings (open / close) and the applications they received, with your decision |
@@ -719,11 +725,13 @@ git push ──► GitHub Actions (.github/workflows/ci.yml, at most 10 minutes)
    | `MAIL_HOST`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM`, `MAIL_REDIRECT_TO` | as in [Mailing](#outbound-services-mailing). `MAIL_API_URL` comes from `render.yaml`: Render's free plan blocks the SMTP ports, so mail goes over Mailtrap's HTTPS API with the same token. Mailtrap's demo domain sends only to the account owner, so keep `MAIL_REDIRECT_TO` until a domain of our own is verified in Mailtrap. |
    | `AI_API_KEY` | the Groq key ([AI assistant](#outbound-services-ai-assistant)) |
 
-3. *Apply*. The first start creates every table (migrations `0001` to `0016`).
+3. *Apply*. The first start creates every table (migrations `0001` to `0017`).
 4. **First admin**: set `ADMIN_EMAIL`, `ADMIN_PASSWORD` and `ADMIN_NAME` in Render's *Environment*; the next start creates the admin if it does not exist (and leaves it alone afterwards). Or, since Render's free plan has no shell, run the command from your own computer against the Neon database:
    `docker compose run --rm -e DATABASE_URL='<Neon connection string>' -e ADMIN_PASSWORD='…' api python -m app.cli create-admin --name "…" --email …`
    Optional demo data the same way: `python -m app.database.seed` and `python -m app.cli demo-careers`.
 5. Every push to `main` is checked by CI and, when green, deployed again; migrations run on each start.
+6. **Demo sign-ins for the instructor** (one per role: admin, student, graduate, academic, staff; `demo.<role>@example.com`, example.com never receives mail): the same way, with `DEMO_PASSWORD` (student, graduate, academic, staff) and a stronger `DEMO_ADMIN_PASSWORD` (the demo admin), run `python -m app.cli create-demo-accounts`. The graduate and the student get a filled profile. Running it again only sets the password again. The password is shared privately, never in the repository.
+7. **Demo content** (optional, after step 6): `python -m app.cli demo-content` gives the demo accounts and part of the seeded members drawn profile photos (not real people; `app/demo_assets/`), adds five news posts with pictures, two postings by the demo graduate, a CV and an application for the demo student, and replaces the seeder's English filler text with realistic Turkish posts and posting descriptions (only rows written by seeder accounts). Each step is skipped when its content is already there, so running it again changes nothing.
 
 Secrets stay in Render's panel and in the local `.env`, never in git.
 
@@ -740,7 +748,7 @@ AlumniTrackingSystem/
 │   ├── auth.py                                  # Login, logout, sessions, the signed-in user of the request
 │   ├── policy.py                                # Who may do what: used by controllers and views (ddd.md 4.1.3)
 │   ├── download.py                              # Sends a stored file (CV, registration document) from the database, inline
-│   ├── static/logo-mark.svg                     # The logo mark: the gate and the cap (brand.md §3)
+│   ├── static/logo-mark.svg                     # The logo mark: the trace (brand.md §3); favicon.svg is it on a dark tile
 │   ├── services/                                # Service layer (outbound): notifications.py, mailer.py (SMTP), geocoding.py (OpenStreetMap), ai.py (Groq), assistant.py (the AI features)
 │   ├── i18n.py                                  # TR / EN: translates each finished page into the chosen language
 │   ├── i18n_catalog.py                          # The translations (English <-> Turkish)
@@ -899,5 +907,6 @@ Work in progress: built incrementally week by week.
 | **Dynamic navigation** | **Built** ([ddd.md §4.1.5](ddd.md#415-dynamic-navigation-menu-by-role)): the navbar changes with the role (`MENU` in `layout.py`). |
 | **Admin panel** | **Built** ([ddd.md §4.1.4](ddd.md#414-admin-panel), migration `0008`): accounts and roles, suspension, content, sessions, audit log; the admin role was given to the student's account. |
 | **Test accounts and one-click login** | **Removed** before going live (2026-12-09): the five test accounts were deleted and the `/dev-login` route, its buttons and the `DEV_LOGIN` setting are gone. |
+| **Profile photos and the news feed** | **Built** ([ddd.md §4.1.12](ddd.md#4112-profile-photos-and-news-posts-with-pictures), migration `0017`): photos on `/me/profile`, shown on the users page, profiles and the navbar; announcements as a feed with pictures; the users page in sections with a link to the map. |
 | **Deployment** | **Prepared** ([Deployment](#deployment-render--neon)): Render (free web service, `render.yaml`) with the database on Neon; uploaded files moved into the database (migration `0016`) because the free plan has no lasting disk. |
 | **Login, logout and the auth middleware** | **Built** ([ddd.md §4.1.3](ddd.md#413-login-logout-and-the-auth-middleware), migration `0007`): sessions in the database, role rules on every request, the pages show only what each role may do. Still open: a page to end one's own sessions, throttling that survives a restart, CSRF tokens. |

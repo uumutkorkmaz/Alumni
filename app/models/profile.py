@@ -14,6 +14,7 @@ from sqlalchemy import (TIMESTAMP, CheckConstraint, Date, ForeignKey, Index, Int
                         UniqueConstraint, text)
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app import images
 from app.database.connection import get_engine
 from app.models.base import Base
 
@@ -346,3 +347,44 @@ def cv_for_download(cv_id: int, viewer: dict) -> tuple[bytes, str]:
     if not allowed or cv["content"] is None:
         raise HTTPException(status_code=404, detail="CV not found")
     return bytes(cv["content"]), cv["original_name"]
+
+
+# --------------------------------------------------------------------------- profile photo (ddd.md 4.1.12)
+def photo_of(user_id: int) -> tuple[bytes, str, str] | None:
+    """(bytes, content type, version) of the person's photo, or None."""
+    with get_engine().connect() as conn:
+        row = conn.execute(
+            text("SELECT photo, photo_type, photo_updated_at FROM users WHERE id = :id AND photo IS NOT NULL"),
+            {"id": user_id},
+        ).first()
+    return (bytes(row[0]), row[1], row[2].isoformat()) if row else None
+
+
+def photo_version(user_id: int):
+    """photo_updated_at (None without a photo): what avatar() needs, without loading the bytes."""
+    with get_engine().connect() as conn:
+        row = conn.execute(
+            text("SELECT photo_updated_at FROM users WHERE id = :id AND photo IS NOT NULL"), {"id": user_id}
+        ).first()
+    return row[0] if row else None
+
+
+def set_photo(user_id: int, content: bytes) -> dict:
+    """Store the person's own photo (JPEG, PNG or WebP, at most 2 MB)."""
+    kind, error = images.check(content, images.PHOTO_MAX_BYTES)
+    if error:
+        raise HTTPException(status_code=422, detail=error)
+    with get_engine().begin() as conn:
+        conn.execute(
+            text("UPDATE users SET photo = :c, photo_type = :t, photo_updated_at = CURRENT_TIMESTAMP WHERE id = :id"),
+            {"c": content, "t": kind, "id": user_id},
+        )
+    return {"photo_type": kind, "size_bytes": len(content), "photo_updated_at": photo_version(user_id)}
+
+
+def remove_photo(user_id: int) -> None:
+    with get_engine().begin() as conn:
+        conn.execute(
+            text("UPDATE users SET photo = NULL, photo_type = NULL, photo_updated_at = NULL WHERE id = :id"),
+            {"id": user_id},
+        )

@@ -2,7 +2,7 @@
 
 > Back to [README.md](README.md)
 
-How the Alumni Tracking System looks and speaks: its place under Istanbul University, logo, colours, type, layout, components and tone. The palette comes from the colours Istanbul University and its Faculty of Economics really use on their websites, tuned into a calm, premium dark theme that is easy on the eyes.
+How İz (the Alumni Tracking System) looks and speaks: its place under Istanbul University, logo, colours, type, layout, components and tone. The palette comes from the colours Istanbul University and its Faculty of Economics really use on their websites, tuned into a calm, premium dark theme that is easy on the eyes.
 
 > **Status:** applied. Every page uses this identity; [section 11](#11-applying-the-palette) records what changed from the earlier sky/violet palette.
 
@@ -12,12 +12,12 @@ How the Alumni Tracking System looks and speaks: its place under Istanbul Univer
 
 ## 1. The brand in one line
 
-**Alumni Tracking** keeps the graduates of Management Information Systems (MIS, Yönetim Bilişim Sistemleri) in one place, with their announcements, job postings and applications. It is a working tool for the department and its graduates: calm, clear and trustworthy, with the quiet confidence of a university, not the noise of a marketing site.
+**İz** keeps the graduates of Management Information Systems (MIS, Yönetim Bilişim Sistemleri) in one place, with their announcements, job postings and applications. It is a working tool for the department and its graduates: calm, clear and trustworthy, with the quiet confidence of a university, not the noise of a marketing site.
 
 | | |
 | --- | --- |
-| Full name | Alumni Tracking System |
-| Short name (navbar, titles) | Alumni Tracking |
+| Name | İz (Turkish for *trace*); slogan "Her mezun bir iz bırakır" / "Every graduate leaves a trace" |
+| Technical name | Alumni Tracking System (repository, API title, course documents) |
 | Belongs to | İstanbul Üniversitesi → İktisat Fakültesi → Yönetim Bilişim Sistemleri |
 | Course | Web Programming (YBSB3001) |
 | Audience | Department staff and MIS graduates |
@@ -46,26 +46,28 @@ The university's corporate identity guide is not public, so the palette is based
 
 ## 3. Logo
 
-<img src="app/static/logo-mark.svg" width="96" alt="The Alumni Tracking mark: a gateway arch with a graduation cap above it" />
+<img src="app/static/favicon.svg" width="96" alt="The İz mark: a gold point with two open rings around it" />
 
-The logo is the **mark** next to the **wordmark**, optionally followed by the **endorsement line**. The mark is **"the gate and the cap"**: an arched gateway on a threshold with a mortarboard above it. The gate is the one the home page film walks through (*every graduate once walked through this gate*); together, the cap and the arch also read as a graduate wearing a cap. It is an original drawing, not the university's gate or emblem (see the rule in section 1).
+The logo is the **mark**, the **name** and the **slogan** with the endorsement line under it. The mark is **"the trace"**: a gold point, the graduate, with two open rings spreading from it, the mark a person leaves behind. It goes with the name *İz* (Turkish for trace) and the slogan **"Her mezun bir iz bırakır"** (*Every graduate leaves a trace*). It is an original geometric drawing, not the university's emblem (see the rule in section 1). It replaced the earlier marks, "the gate and the cap" and "the cap and the climb", on 2026-12-09, when the system got its name.
 
 | Part | Specification |
 | --- | --- |
-| Mark | `app/static/logo-mark.svg` (64 × 64 viewBox). A square with 16/64 rounded corners filled with **İÜ green** `#439c86` and a gold hairline edge (`#b8860b` at 55 %); the gate (two pillars and a half-round arch, 5.5/64 stroke, round ends, on a threshold) and the cap (board, crown, tassel) in **Midnight Ink** `#0d1614`. Contrast of the drawing on the green: 5.55 : 1. In the navbar at 34 px. |
-| Wordmark | "Alumni Tracking", weight 700, 17 px, colour `--text`, 10 px to the right of the mark. |
-| Endorsement line | "İstanbul Üniversitesi · İktisat Fakültesi · YBS", 12 px, `--muted`, upper case with 0.08em spacing; in the navbar shortened to "İÜ · İKTİSAT · YBS". |
-| Favicon | The mark itself (`/static/logo-mark.svg`); it stays readable at 16 px. |
-| Where | Top left of every page, always a link to the home page (`/`). |
+| Mark | `app/static/logo-mark.svg` (64 × 64 viewBox, transparent ground, for the dark navbar). A **University Gold** `#d4a64a` point (r 7) at the centre; an inner open ring (r 15) in paper `#e8e2d3` and an outer open ring (r 24) in the same paper at 55 %, both 4/64 stroke with round ends, their openings turned to the upper right. In the navbar at 34 px; it turns a little when the pointer is on the logo (not with reduced motion). |
+| Name | "İz", Source Serif 4, weight 700, 26 px, colour `--text`, 11 px to the right of the mark. Always with the dotted capital İ. |
+| Slogan | "Her mezun bir iz bırakır" (EN: "Every graduate leaves a trace"), Source Serif 4 italic 13 px, `--gold-light`, after a 1 px `--border` hairline. Hidden between 901 and 1280 px, where the navbar links need the room. |
+| Endorsement line | "İstanbul Üniversitesi · İktisat Fakültesi · YBS", upper case with 0.1em spacing, `--muted`, IBM Plex Mono; in the navbar shortened to "İÜ · İKTİSAT · YBS", under the slogan (hidden below 420 px). |
+| Favicon | `app/static/favicon.svg`: the mark on a Midnight Ink tile (`#13201d`, 14/64 corners), so it shows on light and dark tab bars. |
+| Email | The header draws the mark with HTML (a paper ring around a gold dot, since mail clients do not show SVG), then "İz" and "HER MEZUN BİR İZ BIRAKIR · İÜ YBS". |
+| Where | Top left of every page, always a link to the home page (`/`). Page titles read "<page> · İz"; the home page "İz · Her mezun bir iz bırakır". |
 
 Do:
-- Keep the mark and the wordmark together in the navbar.
-- Keep the mark square, green, with the drawing in Midnight Ink, and keep the gap between the cap and the arch.
+- Keep the mark and the name together; use the slogan where there is room.
+- Keep the point gold and the rings paper, with their openings to the upper right.
 
 Don't:
-- Recolour, stretch, outline or rotate the mark; draw it in white or gold on the green (both fail contrast).
-- Put the mark on a busy background, or replace the gate with the university's own building or emblem.
-- Write the name in another way ("AlumniTracking", "ALUMNI TRACKING", "AT System").
+- Recolour, stretch, outline or fill the rings; put the paper mark on a light background (use the favicon tile there).
+- Replace the mark with the university's own building or emblem.
+- Write the name in another way ("IZ", "Iz" without the dot, "İZ System"); "Alumni Tracking System" stays only as the project's technical name.
 
 ## 4. Colours
 

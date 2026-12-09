@@ -51,9 +51,11 @@ def _layout(title: str, tr_html: str, en_html: str, button: tuple[str, str] | No
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:#ffffff;border-radius:14px;overflow:hidden;border:1px solid #d9e2de">
 <tr><td style="background:#0d1614;padding:18px 24px">
   <table role="presentation" cellspacing="0" cellpadding="0"><tr>
-    <td style="width:34px;height:34px;background:#439c86;border-radius:9px;text-align:center;font-weight:800;color:#0d1614;font-size:13px">AT</td>
-    <td style="padding-left:12px;color:#e3e9e6;font-weight:700;font-size:16px">Alumni Tracking
-      <div style="font-weight:400;font-size:11px;letter-spacing:.08em;color:#98a7a1">İÜ · İKTİSAT · YBS</div></td>
+    <td style="width:34px;height:34px" valign="middle" align="center">
+      <div style="width:24px;height:24px;border:3px solid #e8e2d3;border-radius:50%;text-align:center;line-height:24px">
+        <span style="display:inline-block;width:10px;height:10px;background:#d4a64a;border-radius:50%;vertical-align:middle"></span></div></td>
+    <td style="padding-left:12px;color:#e3e9e6;font-family:Georgia,'Times New Roman',serif;font-weight:700;font-size:22px">İz
+      <div style="font-family:Segoe UI,Arial,sans-serif;font-weight:400;font-size:11px;letter-spacing:.08em;color:#98a7a1">HER MEZUN BİR İZ BIRAKIR · İÜ YBS</div></td>
   </tr></table>
 </td></tr>
 <tr><td style="height:3px;background:#b8860b;line-height:3px;font-size:0">&nbsp;</td></tr>
@@ -66,7 +68,7 @@ def _layout(title: str, tr_html: str, en_html: str, button: tuple[str, str] | No
   <div style="border-top:1px solid #e3e9e6;padding-top:14px"><b style="color:#3d4d48">English</b><br>{en_html}</div>
 </td></tr>
 <tr><td style="background:#f6f8f7;padding:14px 28px;font-size:11px;color:#7d8c87;line-height:1.5">
-  Alumni Tracking System · İstanbul Üniversitesi İktisat Fakültesi · Yönetim Bilişim Sistemleri<br>
+  İz · Her mezun bir iz bırakır · İstanbul Üniversitesi İktisat Fakültesi · Yönetim Bilişim Sistemleri<br>
   Bu e-posta otomatik gönderildi, yanıtlamayın. · This is an automatic email, please do not reply.
 </td></tr>
 </table></td></tr></table></body></html>"""
@@ -74,7 +76,7 @@ def _layout(title: str, tr_html: str, en_html: str, button: tuple[str, str] | No
 
 def _text(title: str, tr: str, en: str, url: str = "") -> str:
     link = f"\n\n{url}" if url else ""
-    return f"{title}\n\n{tr}{link}\n\n---\nEnglish\n{en}\n\nAlumni Tracking System"
+    return f"{title}\n\n{tr}{link}\n\n---\nEnglish\n{en}\n\nİz · Her mezun bir iz bırakır"
 
 
 def _p(text: str) -> str:
@@ -282,8 +284,8 @@ def password_changed(user: dict) -> None:
 def test_mail(to: str) -> mailer.Mail:
     """For `python -m app.cli send-test-mail`: one mail, sent right away."""
     return mailer.Mail(
-        to=to, kind="test", subject="Alumni Tracking: test e-postası · test email",
-        html=_layout("Test e-postası", _p("SMTP ayarların çalışıyor: bu e-posta Alumni Tracking'den gönderildi."),
-                     "Your SMTP settings work: this email was sent by Alumni Tracking."),
+        to=to, kind="test", subject="İz: test e-postası · test email",
+        html=_layout("Test e-postası", _p("SMTP ayarların çalışıyor: bu e-posta İz'den gönderildi."),
+                     "Your SMTP settings work: this email was sent by İz."),
         text="Test e-postası\n\nSMTP ayarların çalışıyor.\n\nYour SMTP settings work.",
     )

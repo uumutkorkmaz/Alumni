@@ -1,51 +1,113 @@
+<style>
+  .ab-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-bottom: 16px; }
+  .ab-card { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px 22px; min-width: 0; }
+  .ab-card h3 { margin: 0 0 8px; font-size: 18px; }
+  .ab-card p, .ab-card li { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.55; overflow-wrap: anywhere; }
+  .ab-card ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
+  .ab-card .label-mono { display: block; margin-bottom: 10px; color: var(--gold-light); }
+  .ab-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .ab-chip { padding: 6px 14px; border: 1px solid var(--border); border-radius: 999px; background: var(--panel); font-size: 14px; }
+  .ab-foot { margin: 40px 0 8px; text-align: center; color: var(--muted); font-size: 14px; line-height: 1.6; }
+  .ab-foot a { text-decoration: underline; }
+</style>
+
 <section class="hero hero--page">
-  <span class="pill">Proje &middot; YBSB3001</span>
-  <h1>Proje <em>hakkında</em></h1>
+  <span class="pill">Mezun takip platformu</span>
+  <h1>YBS topluluğu <em>tek çatı altında</em></h1>
   <span class="faculty-line" aria-hidden="true"></span>
   <p class="lead">
-    Alumni Tracking System, İstanbul Üniversitesi İktisat Fakültesi Yönetim Bilişim Sistemleri (YBS)
-    mezunlarının kariyer bilgilerini takip etmek amacıyla Web Programming (YBSB3001) dersi kapsamında
-    geliştirilen bir web uygulamasıdır.
+    İz; Yönetim Bilişim Sistemleri mezunlarını, öğrencilerini, akademisyenlerini ve
+    kariyer merkezini bir araya getirir. Profiller, iş ilanları, duyurular ve mezun haritası tek yerde.
   </p>
   <div class="cta">
-    <a class="btn btn-primary" href="/">Ana sayfa <span class="arrow" aria-hidden="true">&rarr;</span></a>
-    <a class="btn btn-ghost" href="/api/swagger">API dokümantasyonu</a>
+    <a class="btn btn-primary" href="/login">Giriş yap <span class="arrow" aria-hidden="true">&rarr;</span></a>
+    <a class="btn btn-ghost" href="/register">Kayıt ol</a>
   </div>
 </section>
 
-<section class="stats" aria-label="Proje özeti">
-  <div class="stat" data-reveal><div class="label">Ders</div><div class="num num-text">YBSB3001</div><div class="note">Web Programming</div></div>
-  <div class="stat" data-reveal><div class="label">Durum</div><div class="num num-text">Geliştiriliyor</div><div class="note">Haftalık ödevlerle</div></div>
-  <div class="stat" data-reveal><div class="label">Backend</div><div class="num num-text">FastAPI</div><div class="note">Python &middot; MVC</div></div>
-  <div class="stat" data-reveal><div class="label">Veritabanı</div><div class="num num-text">PostgreSQL</div><div class="note">SQLAlchemy &middot; Alembic</div></div>
+<div class="section-head"><h2>Kimler <em>için?</em></h2></div>
+<section class="ab-grid" aria-label="Kullanıcı grupları">
+  <div class="ab-card" data-reveal>
+    <h3>Öğrenciler</h3>
+    <p>Mezunları ve ilanları görür, staj ve iş ilanlarına özgeçmişiyle başvurur, ilanları kaydeder, kariyer profilini oluşturur.</p>
+  </div>
+  <div class="ab-card" data-reveal>
+    <h3>Mezunlar</h3>
+    <p>Kariyer yolunu paylaşır, iş ilanı açar, kendi ilanlarına gelen başvuruları değerlendirir, diğer ilanlara başvurur.</p>
+  </div>
+  <div class="ab-card" data-reveal>
+    <h3>Akademisyenler</h3>
+    <p>Duyuru yayımlar, ilan açar, gelen başvuruları inceler ve öğrencilerini yönlendirmek için mezun bilgilerine ulaşır.</p>
+  </div>
+  <div class="ab-card" data-reveal>
+    <h3>Kariyer Merkezi ve idari personel</h3>
+    <p>Duyuruları ve ilanları yönetir, başvuruların durumunu günceller, öğrenci ve mezun kayıtlarını düzenler.</p>
+  </div>
 </section>
 
-<div class="section-head"><h2>Yol haritası</h2><span class="label-mono">Dört aşama</span></div>
-<section class="card card-featured" data-reveal>
-  <ol class="timeline">
-    <li class="timeline-item">
-      <span class="label-mono">Aşama 01</span>
-      <h4>Temel API iskeleti</h4>
-      <p>FastAPI projesi kuruldu, Docker &amp; Docker Compose ile çalışır hale getirildi.</p>
-    </li>
-    <li class="timeline-item">
-      <span class="label-mono">Aşama 02</span>
-      <h4>Mezunlar ve duyurular</h4>
-      <p>Kullanıcı ve duyuru modelleri, JSON API ve tarayıcıdan yönetim sayfaları eklendi.</p>
-    </li>
-    <li class="timeline-item">
-      <span class="label-mono">Aşama 03</span>
-      <h4>PostgreSQL entegrasyonu</h4>
-      <p>Migration&apos;lar, factory &amp; seed ve ORM modelleri ile uygulama veritabanına bağlandı.</p>
-    </li>
-    <li class="timeline-item">
-      <span class="label-mono">Aşama 04</span>
-      <h4>İş ilanları, başvurular ve tasarım</h4>
-      <p>Mezunlar iş ilanlarına başvurabiliyor; middleware, hata günlüğü ve genel 404 sayfası eklendi.
-        Ana sayfanın tasarımı (İÜ renkleri, hero, sayaçlar) bütün sayfalara uygulandı; ana sayfaya kaydırmalı
-        kampüs filmi eklendi.</p>
-    </li>
-  </ol>
+<div class="section-head"><h2>Neler <em>sunar?</em></h2></div>
+<section class="ab-grid" aria-label="Özellikler">
+  <div class="ab-card" data-reveal>
+    <h3>Doğrulanmış kayıt</h3>
+    <p>Role özel e-posta alan adı, belge yükleme, e-posta doğrulaması ve yönetici onayı. Herkes kayıt olamaz, herkes kendi rolüyle girer.</p>
+  </div>
+  <div class="ab-card" data-reveal>
+    <h3>Kariyer profili</h3>
+    <p>Deneyim, eğitim ve sertifikalar, özgeçmiş (CV) ve profil fotoğrafı. Diğer üyeler profilinizde yalnızca paylaştıklarınızı görür.</p>
+  </div>
+  <div class="ab-card" data-reveal>
+    <h3>İş ilanları ve başvurular</h3>
+    <p>İlan aç, CV ile başvur, ilanları kaydet, gelen başvuruları incele ve durumlarını inceleme, mülakat, kabul ya da ret olarak güncelle.</p>
+  </div>
+  <div class="ab-card" data-reveal>
+    <h3>Haber akışı</h3>
+    <p>Fakülteden ve topluluktan duyurular, görselleriyle birlikte akışta yer alır.</p>
+  </div>
+  <div class="ab-card" data-reveal>
+    <h3>Mezun haritası</h3>
+    <p>Mezunların hangi şehirlerde çalıştığını OpenStreetMap üzerinde görün.</p>
+  </div>
+  <div class="ab-card" data-reveal>
+    <h3>Yapay zekâ kariyer asistanı</h3>
+    <p>CV ile ilan uyumu, ön yazı taslağı, çeviri ve başvuru özetleri. Ad, e-posta, telefon ve bağlantı gibi kişisel veriler yapay zekâya gönderilmez.</p>
+  </div>
+  <div class="ab-card" data-reveal>
+    <h3>İki dil</h3>
+    <p>Bütün site Türkçe ve İngilizce kullanılabilir; dili istediğiniz zaman değiştirirsiniz.</p>
+  </div>
+  <div class="ab-card" data-reveal>
+    <h3>Yönetim paneli</h3>
+    <p>Kayıt onayları, kullanıcı ve rol yönetimi, oturumlar ve her değişikliğin yazıldığı denetim günlüğü.</p>
+  </div>
 </section>
 
-<a class="back-link" href="/"><span aria-hidden="true">&larr;</span> Ana sayfaya dön</a>
+<div class="section-head"><h2>Güvenlik ve <em>gizlilik</em></h2></div>
+<section class="ab-card" data-reveal>
+  <ul>
+    <li>Şifreler scrypt ile tuzlanarak saklanır; şifrenin kendisi hiçbir yerde tutulmaz.</li>
+    <li>Oturumlar veritabanında tutulur; çerez HttpOnly ve güvenli (HTTPS) olarak gönderilir.</li>
+    <li>Yetkilendirme, her istek denetleyiciye ulaşmadan önce ara katmanda role göre kontrol edilir.</li>
+    <li>KVKK kapsamında kayıt belgesi, incelemeden hemen sonra silinir.</li>
+    <li>E-posta adresleri politika gereği gizlidir; yalnızca yetkili roller görebilir.</li>
+    <li>Yüklenen dosyalar adına değil, içeriğine bakılarak denetlenir.</li>
+  </ul>
+</section>
+
+<div class="section-head"><h2><em>Teknoloji</em></h2></div>
+<div class="ab-chips" aria-label="Kullanılan teknolojiler">
+  <span class="ab-chip">FastAPI</span>
+  <span class="ab-chip">PostgreSQL (Neon)</span>
+  <span class="ab-chip">SQLAlchemy + Alembic</span>
+  <span class="ab-chip">Docker</span>
+  <span class="ab-chip">Render</span>
+  <span class="ab-chip">GitHub Actions</span>
+  <span class="ab-chip">Mailtrap</span>
+  <span class="ab-chip">OpenStreetMap</span>
+  <span class="ab-chip">Groq</span>
+</div>
+<p class="ab-foot" style="text-align:left;margin-top:16px">Her gönderim otomatik olarak test edilir; yalnızca testleri geçen sürümler yayına alınır.</p>
+
+<p class="ab-foot">
+  İstanbul Üniversitesi · İktisat Fakültesi · Yönetim Bilişim Sistemleri — YBSB3001 Web Programlama dersi kapsamında geliştirilmiştir.<br>
+  <a href="/docs">API dokümantasyonu</a>
+</p>

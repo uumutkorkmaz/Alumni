@@ -21,7 +21,8 @@ OPEN_POSTINGS_SQL = text(
 
 # The author is a user now (ddd.md 4.1.1); an announcement whose author account is gone shows "Department".
 LATEST_ANNOUNCEMENTS_SQL = text(
-    "SELECT a.id, a.title, COALESCE(u.name, 'Department') AS author, a.created_at "
+    "SELECT a.id, a.title, COALESCE(u.name, 'Department') AS author, a.created_at, "
+    "(a.image IS NOT NULL) AS has_image, a.updated_at "
     "FROM announcements a LEFT JOIN users u ON u.id = a.author_id "
     "ORDER BY a.created_at DESC, a.id DESC LIMIT :limit"
 )

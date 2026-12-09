@@ -1,0 +1,59 @@
+/* The users page (people album: graduates, students, staff) and profile photos. Loaded after app.css. */
+
+/* Shared avatar (app/views/avatar.py): a round photo or the initials. */
+.avatar { display: inline-flex; align-items: center; justify-content: center; flex: none; border-radius: 50%;
+  object-fit: cover; background: var(--panel-2); color: var(--primary-light); border: 1px solid var(--border);
+  font-weight: 600; letter-spacing: .02em; overflow: hidden; vertical-align: middle; }
+.avatar-xs { width: 28px; height: 28px; font-size: 11px; }
+.avatar-sm { width: 36px; height: 36px; font-size: 13px; }
+.avatar-md { width: 48px; height: 48px; font-size: 16px; }
+.avatar-lg { width: 72px; height: 72px; font-size: 24px; }
+.avatar-xl { width: 112px; height: 112px; font-size: 36px; }
+
+.nav-me .avatar-xs { width: 28px; height: 28px; font-size: 11px; }
+.pp-head .pp-photo { border: 2px solid rgba(184, 134, 11, 0.55); background: var(--panel-2); color: var(--gold-light);
+  font-family: var(--font-display); }
+.table .cell-title, td .cell-title { display: flex; align-items: center; gap: 10px; }
+
+/* Profile photo card on /me/profile */
+.photo-edit { display: flex; gap: 24px; align-items: center; flex-wrap: wrap; }
+.photo-controls { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; min-width: 0; flex: 1 1 260px; }
+.photo-controls .hint { margin: 0; }
+
+/* The users page: sections of person cards */
+.people-band { position: relative; isolation: isolate; margin-top: 8px; }
+.people-section { margin: 0 0 56px; }
+.people-display { margin: 0 0 20px; font-size: clamp(44px, 8vw, 112px); line-height: 1; white-space: normal;
+  overflow-wrap: anywhere; }
+.pcards { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+.pcard { position: relative; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--border);
+  border-radius: var(--radius); transition: border-color .2s, transform .2s; min-width: 0; }
+.pcard:hover { border-color: rgba(67, 156, 134, 0.55); transform: translateY(-2px); }
+.pcard[hidden] { display: none; }
+.pcard-link { display: flex; align-items: center; gap: 16px; padding: 16px; color: var(--text); text-decoration: none; min-width: 0; }
+.pcard-link:hover { color: var(--text); text-decoration: none; }
+.pcard-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pcard-name { font-family: var(--font-display); font-size: 19px; font-weight: 600; overflow-wrap: anywhere; }
+.pcard-line { color: var(--text); font-size: 14px; overflow-wrap: anywhere; }
+.pcard-sub { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.pcard-actions { padding: 0 16px 14px; }
+
+/* Call to action at the end of the page */
+.people-cta { display: flex; align-items: center; justify-content: space-between; gap: 24px; flex-wrap: wrap;
+  padding: 36px 40px; border: 1px solid rgba(184, 134, 11, 0.45); border-radius: var(--radius);
+  background: radial-gradient(circle at 90% 20%, rgba(184, 134, 11, 0.18), transparent 55%),
+              linear-gradient(135deg, rgba(0, 106, 78, 0.28), rgba(0, 106, 78, 0.06) 70%), var(--panel); }
+.people-cta-text { flex: 1 1 320px; min-width: 0; }
+.people-cta h2 { margin: 8px 0 8px; font-size: clamp(26px, 4vw, 38px); line-height: 1.15; }
+.people-cta p { margin: 0; color: var(--muted); max-width: 52ch; }
+.people-cta-btn { white-space: nowrap; }
+
+@media (max-width: 600px) {
+  .pcards { grid-template-columns: 1fr; }
+  .pcard-link { padding: 14px; gap: 14px; }
+  .people-display { font-size: clamp(34px, 11vw, 56px); }
+  .people-cta { padding: 24px 20px; }
+  .people-cta-btn { width: 100%; justify-content: center; text-align: center; }
+  .photo-edit { flex-direction: column; align-items: flex-start; }
+}

@@ -3,7 +3,7 @@ from typing import TYPE_CHECKING, Literal
 
 from fastapi import HTTPException
 from pydantic import BaseModel, Field, model_validator
-from sqlalchemy import TIMESTAMP, CheckConstraint, ForeignKey, Index, String, UniqueConstraint, text
+from sqlalchemy import TIMESTAMP, CheckConstraint, ForeignKey, Index, LargeBinary, String, UniqueConstraint, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -17,7 +17,7 @@ if TYPE_CHECKING:
 # password_hash is never selected here: it never leaves the database through the pages or the API.
 COLUMNS = (
     "id, name, email, role, status, graduation_year, department, student_number, title, position, "
-    "company, job_title, city, linkedin_url, bio"
+    "company, job_title, city, linkedin_url, bio, photo_updated_at"
 )
 # Account status (ddd.md 4.1.2): a registration is pending until an admin reviews it.
 STATUSES = ("pending", "active", "rejected", "suspended")  # suspended: closed by an admin (4.1.4)
@@ -70,6 +70,11 @@ class User(Base):
         ),
         CheckConstraint("linkedin_url IS NULL OR linkedin_url LIKE 'https://%'", name="ck_users_linkedin_url_https"),
         CheckConstraint("application_count BETWEEN 1 AND 3", name="ck_users_application_count"),
+        CheckConstraint(
+            "(photo IS NULL AND photo_type IS NULL) OR "
+            "(photo IS NOT NULL AND photo_type IN ('image/jpeg', 'image/png', 'image/webp'))",
+            name="ck_users_photo",
+        ),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -101,6 +106,10 @@ class User(Base):
     city: Mapped[str | None] = mapped_column(String(100))
     linkedin_url: Mapped[str | None] = mapped_column(String(300))
     bio: Mapped[str | None] = mapped_column(String(500))
+    # Profile photo (migration 0017, ddd.md 4.1.12): the bytes in the row, like the CVs.
+    photo: Mapped[bytes | None] = mapped_column(LargeBinary(), deferred=True)
+    photo_type: Mapped[str | None] = mapped_column(String(20))
+    photo_updated_at: Mapped[datetime | None] = mapped_column(TIMESTAMP())
     created_at: Mapped[datetime] = mapped_column(TIMESTAMP(), server_default=text("CURRENT_TIMESTAMP"))
     updated_at: Mapped[datetime] = mapped_column(TIMESTAMP(), server_default=text("CURRENT_TIMESTAMP"))
 

@@ -1536,3 +1536,76 @@ img.brand-mark { width: 34px; height: 34px; padding: 0; background: none; box-sh
   .ai-launcher.is-open { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .ai-panel, .ai-out, .ai-dots { animation: none; } }
+
+/* ---------------------------------------------------------------- Phones: navbar menu */
+.nav-panel { display: contents; }
+.nav-toggle { display: none; }
+html, body { overflow-x: clip; }
+@media (max-width: 900px) {
+  .nav-inner, .nav-inner { display: flex; flex-direction: row; flex-wrap: nowrap; align-items: center; justify-content: space-between; min-height: 60px; padding: 0 16px; gap: 12px; }
+  .brand-name small { display: block; }
+  .nav-toggle { display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; margin-right: -8px; padding: 0; border: 1px solid var(--border); border-radius: 12px; background: var(--panel); color: var(--text); cursor: pointer; }
+  .nav-toggle:hover { border-color: rgba(67, 156, 134, 0.55); }
+  .nav-toggle:focus-visible { outline: 2px solid var(--gold-light); outline-offset: 2px; }
+  .nav-toggle-bars, .nav-toggle-bars::before, .nav-toggle-bars::after { display: block; width: 20px; height: 2px; border-radius: 2px; background: currentColor; transition: transform var(--dur-base) var(--ease-out), background-color var(--dur-fast); }
+  .nav-toggle-bars { position: relative; }
+  .nav-toggle-bars::before, .nav-toggle-bars::after { content: ""; position: absolute; left: 0; }
+  .nav-toggle-bars::before { top: -6px; }
+  .nav-toggle-bars::after { top: 6px; }
+  .is-open .nav-toggle-bars { background: transparent; }
+  .is-open .nav-toggle-bars::before { transform: translateY(6px) rotate(45deg); }
+  .is-open .nav-toggle-bars::after { transform: translateY(-6px) rotate(-45deg); }
+  .nav-panel { display: none; position: absolute; top: 100%; left: 0; right: 0; flex-direction: column; gap: 14px; padding: 8px 16px 20px; max-height: calc(100vh - 60px); max-height: calc(100dvh - 60px); overflow-y: auto; background: #0d1614; border-bottom: 1px solid var(--border); box-shadow: 0 24px 40px rgba(0, 0, 0, 0.45); }
+  .is-open .nav-panel { display: flex; }
+  .nav-links { order: 0; flex-direction: column; flex-basis: auto; gap: 2px; overflow: visible; font-size: 16px; justify-content: flex-start; }
+  .nav-links a { display: flex; align-items: center; min-height: 48px; padding: 10px 14px; font-size: 16px; }
+  .nav-links a::after { display: none; }
+  .nav-links a.active { background: var(--panel); box-shadow: inset 3px 0 0 var(--gold); }
+  .nav-account { flex-wrap: wrap; justify-content: space-between; gap: 12px; padding-top: 14px; border-top: 1px solid var(--border); }
+  .nav-user { flex-wrap: wrap; gap: 10px; }
+  .nav-me { min-height: 44px; padding-right: 14px; }
+  .nav-account .btn, .nav-login, .nav-cta { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+  .lang-opt { padding: 10px 16px; font-size: 13px; }
+}
+/* The hero grid stays inside the page padding (it used to stick out 8px on phones). */
+@media (max-width: 720px) { .hero::before { inset: -40px -16px 0; } }
+
+/* ---------------------------------------------------------------- Phones: forms, long text, tap targets */
+.card, .dl dd, .sub, .cell-title, td, .prose, .feed-body, .pcard-link, .alert { overflow-wrap: anywhere; }
+@media (max-width: 720px) {
+  input, select, textarea { font-size: 16px; min-height: 44px; }
+  input[type="checkbox"], input[type="radio"] { min-height: 0; }
+  .btn { min-height: 44px; }
+  .form-actions .btn, .login-form .btn, .register-form .btn[type="submit"] { width: 100%; justify-content: center; }
+  .admin-filter { flex-wrap: wrap; }
+  .admin-filter select, .admin-filter input { width: 100%; min-height: 44px; font-size: 16px; }
+}
+@media (max-width: 720px) {
+  .cta { gap: 10px; }
+  .cta .btn { flex: 1 1 auto; justify-content: center; }
+  .map-toolbar { padding: 12px 14px; gap: 10px 16px; }
+  .map-source { margin-left: 0; width: 100%; }
+  .map { height: 60vh; height: 60dvh; min-height: 340px; }
+  .map-row { min-height: 48px; }
+  .table-wrap tbody td[data-label]:not([data-label=""]) { grid-template-columns: 112px minmax(0, 1fr); }
+  .photo-edit .btn, .photo-edit input[type="file"] { width: 100%; justify-content: center; }
+  .admin-tab { min-height: 44px; }
+  .ai-icon-btn { min-width: 44px; min-height: 44px; }
+  .ai-form { padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+  .ai-form textarea { font-size: 16px; }
+}
+
+/* ---------------------------------------------------------------- İz brand (brand.md §3) */
+/* The mark, the name in the display serif, then a hairline and the slogan over the endorsement line. */
+.brand { gap: 11px; }
+img.brand-mark { border-radius: 0; }
+.brand-word { font-family: var(--font-display); font-weight: 700; font-size: 26px; line-height: 1; letter-spacing: 0.005em; color: var(--text); }
+.brand-tag { display: flex; flex-direction: column; gap: 2px; padding-left: 11px; border-left: 1px solid var(--border); line-height: 1.25; }
+.brand-tag i { font-family: var(--font-display); font-style: italic; font-size: 13px; color: var(--gold-light); }
+.brand-tag small { font-family: var(--font-mono); font-size: 9.5px; letter-spacing: 0.1em; color: var(--muted); }
+.brand:hover .brand-mark { transform: rotate(-30deg); }
+.brand-mark { transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1); }
+/* Navbar with links on wide screens: the slogan alone would crowd the links, so it waits for room. */
+@media (min-width: 901px) and (max-width: 1280px) { .brand-tag { display: none; } }
+@media (max-width: 420px) { .brand-tag small { display: none; } .brand-tag i { font-size: 12.5px; } }
+@media (prefers-reduced-motion: reduce) { .brand-mark { transition: none; } }

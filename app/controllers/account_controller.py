@@ -77,6 +77,8 @@ class AccountController:
         r("/profile/{kind}/{item_id}/delete", self.delete_entry, methods=["POST"])
         r("/cv", self.upload_cv, methods=["POST"])
         r("/cv/remove", self.remove_cv, methods=["POST"])
+        r("/photo", self.upload_photo, methods=["POST"])
+        r("/photo/remove", self.remove_photo, methods=["POST"])
 
     # ------------------------------------------------------------------ overview and profile
     def overview(self, done: str = "", error: str = "") -> HTMLResponse:
@@ -96,7 +98,8 @@ class AccountController:
         user = policy.actor()
         return HTMLResponse(render_me_profile(user, account.profile(user["id"]), done=done, error=error,
                                               sections=profile_model.sections(user["id"]),
-                                              cv=profile_model.current_cv(user["id"])))
+                                              cv=profile_model.current_cv(user["id"]),
+                                              photo=profile_model.photo_version(user["id"])))
 
     async def save_profile(self, request: Request) -> HTMLResponse:
         user = policy.actor()
@@ -105,7 +108,8 @@ class AccountController:
         if errors:
             page = render_me_profile(user, account.profile(user["id"]), values, errors,
                                      error="The profile was not saved: check the marked fields.",
-                                     sections=profile_model.sections(user["id"]), cv=profile_model.current_cv(user["id"]))
+                                     sections=profile_model.sections(user["id"]), cv=profile_model.current_cv(user["id"]),
+                                     photo=profile_model.photo_version(user["id"]))
             return HTMLResponse(page, status_code=422)
         account.update_profile(user["id"], values)
         return _back("/me/profile", done="Profile saved. It shows on your public profile.")
@@ -143,6 +147,15 @@ class AccountController:
     def remove_cv(self) -> RedirectResponse:
         uid = policy.actor()["id"]
         return _do("/me/profile#cv", "CV removed.", lambda: profile_model.remove_cv(uid))
+
+    async def upload_photo(self, photo: UploadFile = File(...)) -> RedirectResponse:
+        uid = policy.actor()["id"]
+        content = await photo.read(profile_model.images.PHOTO_MAX_BYTES + 1)
+        return _do("/me/profile#photo", "Photo saved.", lambda: profile_model.set_photo(uid, content))
+
+    def remove_photo(self) -> RedirectResponse:
+        uid = policy.actor()["id"]
+        return _do("/me/profile#photo", "Photo removed.", lambda: profile_model.remove_photo(uid))
 
     # ------------------------------------------------------------------ applications and saved postings
     def applications(self, done: str = "", error: str = "") -> HTMLResponse:

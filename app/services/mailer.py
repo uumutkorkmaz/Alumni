@@ -62,7 +62,7 @@ def settings() -> dict:
         "port": int(os.environ.get("MAIL_PORT", "587") or 587),
         "username": os.environ.get("MAIL_USERNAME", "").strip(),
         "password": os.environ.get("MAIL_PASSWORD", "").strip(),
-        "sender": os.environ.get("MAIL_FROM", "Alumni Tracking <no-reply@alumni-tracking.local>").strip(),
+        "sender": os.environ.get("MAIL_FROM", "İz <no-reply@alumni-tracking.local>").strip(),
         "redirect": os.environ.get("MAIL_REDIRECT_TO", "").strip(),
         "api_url": os.environ.get("MAIL_API_URL", "").strip(),
     }
@@ -109,7 +109,7 @@ def _build(mail: Mail, cfg: dict) -> tuple[EmailMessage, str]:
         to = cfg["redirect"]
     msg = EmailMessage()
     name, address = parseaddr(cfg["sender"])
-    msg["From"] = formataddr((name or "Alumni Tracking", address))
+    msg["From"] = formataddr((name or "İz", address))
     msg["To"] = to
     msg["Subject"] = subject
     msg["Message-ID"] = make_msgid(domain=address.partition("@")[2] or "alumni-tracking.local")
@@ -124,7 +124,7 @@ def _send_api(msg: EmailMessage, to: str, mail: Mail, cfg: dict) -> None:
     """The same message over HTTPS (Mailtrap's sending API: JSON, Bearer token). Raises on failure."""
     name, address = parseaddr(cfg["sender"])
     body = {
-        "from": {"email": address, "name": name or "Alumni Tracking"},
+        "from": {"email": address, "name": name or "İz"},
         "to": [{"email": to}],
         "subject": msg["Subject"],
         "text": mail.text,

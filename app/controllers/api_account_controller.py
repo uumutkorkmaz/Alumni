@@ -47,6 +47,8 @@ class ApiAccountController:
         r("/cv", self.cv, methods=["GET"])
         r("/cv", self.upload_cv, methods=["POST"], status_code=201)
         r("/cv", self.remove_cv, methods=["DELETE"], status_code=204)
+        r("/photo", self.upload_photo, methods=["POST"], status_code=201)
+        r("/photo", self.remove_photo, methods=["DELETE"], status_code=204)
 
     def profile(self) -> dict:
         return account.profile(policy.actor()["id"])
@@ -129,4 +131,13 @@ class ApiAccountController:
 
     def remove_cv(self) -> Response:
         profile_model.remove_cv(policy.actor()["id"])
+        return Response(status_code=204)
+
+    async def upload_photo(self, photo: UploadFile = File(...)) -> dict:
+        """POST /api/me/photo (multipart field `photo`): JPEG, PNG or WebP, at most 2 MB."""
+        uid = policy.actor()["id"]
+        return profile_model.set_photo(uid, await photo.read(profile_model.images.PHOTO_MAX_BYTES + 1))
+
+    def remove_photo(self) -> Response:
+        profile_model.remove_photo(policy.actor()["id"])
         return Response(status_code=204)

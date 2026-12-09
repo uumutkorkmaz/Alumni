@@ -1,6 +1,7 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, File, HTTPException, UploadFile
 
 from app import policy
+from app.controllers.announcement_controller import read_image
 
 from app.models import announcement as announcement_model
 from app.models.announcement import AnnouncementCreate, AnnouncementUpdate
@@ -17,6 +18,8 @@ class ApiAnnouncementController:
         self.router.add_api_route("/{announcement_id}", self.replace, methods=["PUT"])
         self.router.add_api_route("/{announcement_id}", self.update, methods=["PATCH"])
         self.router.add_api_route("/{announcement_id}", self.delete, methods=["DELETE"])
+        self.router.add_api_route("/{announcement_id}/image", self.set_image, methods=["POST"])
+        self.router.add_api_route("/{announcement_id}/image", self.remove_image, methods=["DELETE"])
 
     def create(self, data: AnnouncementCreate) -> dict:
         data.author_id = policy.author_for(data.author_id)
@@ -41,3 +44,15 @@ class ApiAnnouncementController:
     def delete(self, announcement_id: int) -> dict:
         announcement_model.delete_announcement(announcement_id)
         return {"message": "Announcement deleted", "id": announcement_id}
+
+    def set_image(self, announcement_id: int, image: UploadFile = File(...)) -> dict:
+        """Attach or replace the picture (multipart field `image`: JPEG, PNG or WebP, at most 4 MB)."""
+        content, content_type, error = read_image(image)
+        if error:
+            raise HTTPException(status_code=422, detail=error)
+        if content is None:
+            raise HTTPException(status_code=422, detail="Choose a picture.")
+        return announcement_model.set_image(announcement_id, content, content_type)
+
+    def remove_image(self, announcement_id: int) -> dict:
+        return announcement_model.clear_image(announcement_id)

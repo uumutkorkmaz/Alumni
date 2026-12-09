@@ -8,6 +8,7 @@ not photos of real people.
 
 Safe to run again: every step is skipped when its content is already there.
 """
+import re
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
@@ -177,7 +178,7 @@ def fill() -> list[str]:
 # --------------------------------------------------------------------------- tidy the seeded filler text
 # The seeder (app/database/seed.py) writes Faker's English filler ("Success process red knowledge...").
 # On the live site that text is replaced by realistic Turkish posts and posting descriptions. Only rows
-# written by seeder accounts (see SEEDED_EMAIL) whose text is plain ASCII are touched.
+# whose text is still Faker's filler (every word from its list) are touched.
 SEEDED_POSTS = [
     ("Bahar dönemi ders kayıtları hakkında", "Bahar dönemi ders kayıtları 3–7 Şubat tarihleri arasında yapılacaktır. "
      "Danışman onayı gereken öğrencilerimizin kayıt haftası içinde danışmanlarıyla görüşmesi gerekmektedir."),
@@ -219,35 +220,49 @@ POSTING_TEXT = {
 }
 
 
-# Accounts the seeder makes: office accounts and Faker's reserved example.* domains. Real people never have these.
-SEEDED_EMAIL = ("(u.email LIKE '%@staff.alumni-tracking.local' OR u.email LIKE '%@example.com' "
-                "OR u.email LIKE '%@example.net' OR u.email LIKE '%@example.org')")
+_FAKER_WORDS: set[str] = set()
 
 
-def _ascii(value: str | None) -> bool:
-    return not value or all(ord(c) < 128 for c in value)
+def _faker_text(value: str | None) -> bool:
+    """True when every word of the text comes from Faker's English filler list (what the seeder writes).
+    Anything a person typed, in Turkish or with a single other word, is never matched."""
+    if not _FAKER_WORDS:
+        from faker.providers.lorem.en_US import Provider
+
+        _FAKER_WORDS.update(Provider.word_list)
+    if not value or re.search(r"[^A-Za-z .,'\n-]", value):
+        return False
+    words = re.findall(r"[a-z]+", value.lower())
+    return bool(words) and all(w in _FAKER_WORDS for w in words)
 
 
 def tidy_seeded() -> list[str]:
+    """Replaces the seeder's Faker filler with realistic Turkish text: announcements whose title and text
+    are pure filler (whoever is shown as the author) get a Turkish post and move back 10-30 days, so the
+    news posts with pictures come first; seeded job postings get a description that fits their title.
+    A row is touched only while its text is still filler, so a second run changes nothing."""
     with get_engine().begin() as conn:
-        posts = conn.execute(text("SELECT a.id, a.title, a.content FROM announcements a JOIN users u ON u.id = a.author_id "
-                                     f"WHERE {SEEDED_EMAIL} ORDER BY a.id")).all()
+        posts = conn.execute(text("SELECT id, title, content FROM announcements ORDER BY id")).all()
         n = 0
         for post_id, title, body in posts:
-            if _ascii(title) and _ascii(body):
+            if _faker_text(title) and _faker_text(body):
                 new_title, new_body = SEEDED_POSTS[post_id % len(SEEDED_POSTS)]
-                conn.execute(text("UPDATE announcements SET title = :t, content = :c WHERE id = :id"),
-                             {"t": new_title, "c": new_body, "id": post_id})
+                conn.execute(text(
+                    "UPDATE announcements SET title = :t, content = :c, created_at = :at WHERE id = :id"),
+                    {"t": new_title, "c": new_body, "id": post_id,
+                     "at": datetime.now() - timedelta(days=10 + (post_id * 7) % 21, hours=post_id % 9)})
                 n += 1
-        postings = conn.execute(text("SELECT j.id, j.title, j.company, j.city, j.description FROM job_postings j "
-            f"LEFT JOIN users u ON u.id = j.posted_by_user_id WHERE (u.id IS NULL OR {SEEDED_EMAIL}) ORDER BY j.id")).all()
+        postings = conn.execute(text("SELECT id, title, company, city, description FROM job_postings ORDER BY id")).all()
         m = 0
         for posting_id, title, company, city, body in postings:
-            if title in POSTING_TEXT and _ascii(company) and _ascii(body):
+            if title in POSTING_TEXT and (body is None or _faker_text(body)) and _ascii(company):
                 conn.execute(text(
-                    "UPDATE job_postings SET company = :co, city = :ci, description = :d, application_url = NULL "
-                    "WHERE id = :id"),
+                    "UPDATE job_postings SET company = :co, city = :ci, description = :d WHERE id = :id"),
                     {"co": COMPANIES[posting_id % len(COMPANIES)], "ci": CITY_TR.get(city, city),
                      "d": POSTING_TEXT[title], "id": posting_id})
                 m += 1
     return [f"seeded filler text replaced: {n} posts, {m} job postings"]
+
+
+def _ascii(value: str | None) -> bool:
+    return not value or all(ord(c) < 128 for c in value)

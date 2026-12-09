@@ -244,14 +244,20 @@ def tidy_seeded() -> list[str]:
     with get_engine().begin() as conn:
         posts = conn.execute(text("SELECT id, title, content FROM announcements ORDER BY id")).all()
         n = 0
+        ours = set(SEEDED_POSTS)
         for post_id, title, body in posts:
+            back = datetime.now() - timedelta(days=10 + (post_id * 7) % 21, hours=post_id % 9)
             if _faker_text(title) and _faker_text(body):
                 new_title, new_body = SEEDED_POSTS[post_id % len(SEEDED_POSTS)]
                 conn.execute(text(
                     "UPDATE announcements SET title = :t, content = :c, created_at = :at WHERE id = :id"),
-                    {"t": new_title, "c": new_body, "id": post_id,
-                     "at": datetime.now() - timedelta(days=10 + (post_id * 7) % 21, hours=post_id % 9)})
+                    {"t": new_title, "c": new_body, "id": post_id, "at": back})
                 n += 1
+            elif (title, body) in ours:
+                # Replaced by an earlier version of this step that kept the seed date: move it back once.
+                conn.execute(text(
+                    "UPDATE announcements SET created_at = :at WHERE id = :id "
+                    "AND created_at > CURRENT_TIMESTAMP - INTERVAL '9 days'"), {"id": post_id, "at": back})
         postings = conn.execute(text("SELECT id, title, company, city, description FROM job_postings ORDER BY id")).all()
         m = 0
         for posting_id, title, company, city, body in postings:

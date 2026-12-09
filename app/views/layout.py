@@ -25,6 +25,23 @@ def menu_for(role: str | None) -> list[tuple[str, str]]:
 # The İz mark (brand.md §3): a gold point with two open rings, the trace a graduate leaves.
 FAVICON = "/static/favicon.svg"  # the mark on a dark tile, readable on any tab bar
 
+def _asset_version() -> str:
+    """A short hash of the stylesheets, added to their links (app.css?v=...), so a phone fetches the new
+    files right after a deploy instead of showing a cached old look."""
+    import hashlib
+    from pathlib import Path
+
+    h = hashlib.sha1()
+    for name in ("app.css", "people.css", "feed.css"):
+        try:
+            h.update((Path(__file__).resolve().parent.parent / "static" / name).read_bytes())
+        except OSError:
+            pass
+    return h.hexdigest()[:10]
+
+
+ASSET_V = _asset_version()
+
 # Source Serif 4 (headings, numbers), Inter (interface), IBM Plex Mono (labels, ids). See DESIGN.md §3.
 FONTS = (
     '<link rel="preconnect" href="https://fonts.googleapis.com" />\n'
@@ -353,9 +370,9 @@ def render_page(
   <title>{page_title}</title>
   <link rel="icon" href="{FAVICON}" type="image/svg+xml" />
   {FONTS}
-  <link rel="stylesheet" href="/static/app.css" />
-  <link rel="stylesheet" href="/static/people.css" />
-  <link rel="stylesheet" href="/static/feed.css" />
+  <link rel="stylesheet" href="/static/app.css?v={ASSET_V}" />
+  <link rel="stylesheet" href="/static/people.css?v={ASSET_V}" />
+  <link rel="stylesheet" href="/static/feed.css?v={ASSET_V}" />
 </head>
 <body>
   {render_nav(active)}

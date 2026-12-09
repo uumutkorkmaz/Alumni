@@ -1686,7 +1686,9 @@ img.brand-mark { border-radius: 0; }
 
 /* The phone menu: a sheet under the bar over a dimmed page that does not scroll behind it. */
 @media (max-width: 900px) {
-  html.nav-locked, html.nav-locked body { overflow: hidden; }
+  /* Only <html> is locked: overflow on <body> would make it the sticky bar's scroller, and the bar (with
+     the menu) would jump back to the top of the page, out of sight, whenever the menu opens after scrolling. */
+  html.nav-locked { overflow: hidden; overscroll-behavior: none; }
   /* The dim layer lives on <body>: the bar's own backdrop blur would trap a fixed layer inside the bar. */
   html.nav-locked body::after { content: ""; position: fixed; inset: 0; z-index: 90; background: rgba(5, 10, 9, 0.66);
     -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }

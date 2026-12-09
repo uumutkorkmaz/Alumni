@@ -300,7 +300,7 @@ def render_nav(active: str) -> str:
       <a class="brand" href="/" aria-label="İz, home">
         <img class="brand-mark" src="/static/logo-mark.svg" width="34" height="34" alt="" />
         <span class="brand-word">İz</span>
-        <span class="brand-tag"><i>Every graduate leaves a trace</i><small>İÜ &middot; İKTİSAT &middot; YBS</small></span>
+        <span class="brand-tag"><i>The trace you leave, the path you open</i><small>İÜ &middot; İKTİSAT &middot; YBS</small></span>
       </a>
       <button type="button" class="nav-toggle" aria-expanded="false" aria-controls="nav-panel" aria-label="Menu">
         <span class="nav-toggle-bars" aria-hidden="true"></span>
@@ -326,7 +326,7 @@ def render_page(
     from app.views.ai_view import widget
 
     width = " narrow" if narrow else " wide" if wide else ""  # wide: pages with a side menu (admin, /me)
-    page_title = "İz · Every graduate leaves a trace" if title == "Home" else f"{escape(title)} · İz"
+    page_title = "İz · The trace you leave, the path you open" if title == "Home" else f"{escape(title)} · İz"
     return i18n.translate_html(f"""<!DOCTYPE html>
 <html lang="{i18n.lang()}">
 <head>

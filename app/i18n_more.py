@@ -3,9 +3,9 @@ Same format as the catalogue: visible English text -> Turkish, and Turkish -> En
 EN_TO_TR: dict[str, str] = {
     # phone layout
     "Menu": "Menü",
-    "Every graduate leaves a trace": "Her mezun bir iz bırakır",
+    "The trace you leave, the path you open": "Bıraktığın iz, açtığın yol",
     "İz, home": "İz, ana sayfa",
-    "İz · Every graduate leaves a trace": "İz · Her mezun bir iz bırakır",
+    "İz · The trace you leave, the path you open": "İz · Bıraktığın iz, açtığın yol",
 }
 TR_TO_EN: dict[str, str] = {
     # about page

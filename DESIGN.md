@@ -377,7 +377,7 @@ Rules:
 
 ### Navbar
 **Role:** the top bar of every page.
-64 px tall, sticky, `rgba(13,22,20,.82)` with an 12 px backdrop blur and a 1 px Hairline bottom rule. Left: the logo mark, *the trace* (34 px, `app/static/logo-mark.svg`: a gold point with two open paper rings, brand.md §3), the name "İz" in Source Serif 4 700 26 px, a hairline, then the slogan "Her mezun bir iz bırakır" in Source Serif 4 italic 13 px gold with the endorsement line `İÜ · İKTİSAT · YBS` under it in IBM Plex Mono 9.5 px Archive Gray. Right: links in Inter 500 14 px Archive Gray; hover Paper Text; the active page Paper Text with a 2 px University Gold underline that slides in from the left (§7).
+64 px tall, sticky, `rgba(13,22,20,.82)` with an 12 px backdrop blur and a 1 px Hairline bottom rule. Left: the logo mark, *the trace* (34 px, `app/static/logo-mark.svg`: a gold point with two open paper rings, brand.md §3), the name "İz" in Source Serif 4 700 26 px, a hairline, then the slogan "Bıraktığın iz, açtığın yol" in Source Serif 4 italic 13 px gold with the endorsement line `İÜ · İKTİSAT · YBS` under it in IBM Plex Mono 9.5 px Archive Gray. Right: links in Inter 500 14 px Archive Gray; hover Paper Text; the active page Paper Text with a 2 px University Gold underline that slides in from the left (§7).
 
 ### Eyebrow
 **Role:** small label above a title that says where you are.

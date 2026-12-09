@@ -55,7 +55,7 @@ def _layout(title: str, tr_html: str, en_html: str, button: tuple[str, str] | No
       <div style="width:24px;height:24px;border:3px solid #e8e2d3;border-radius:50%;text-align:center;line-height:24px">
         <span style="display:inline-block;width:10px;height:10px;background:#d4a64a;border-radius:50%;vertical-align:middle"></span></div></td>
     <td style="padding-left:12px;color:#e3e9e6;font-family:Georgia,'Times New Roman',serif;font-weight:700;font-size:22px">İz
-      <div style="font-family:Segoe UI,Arial,sans-serif;font-weight:400;font-size:11px;letter-spacing:.08em;color:#98a7a1">HER MEZUN BİR İZ BIRAKIR · İÜ YBS</div></td>
+      <div style="font-family:Segoe UI,Arial,sans-serif;font-weight:400;font-size:11px;letter-spacing:.08em;color:#98a7a1">BIRAKTIĞIN İZ, AÇTIĞIN YOL · İÜ YBS</div></td>
   </tr></table>
 </td></tr>
 <tr><td style="height:3px;background:#b8860b;line-height:3px;font-size:0">&nbsp;</td></tr>
@@ -68,7 +68,7 @@ def _layout(title: str, tr_html: str, en_html: str, button: tuple[str, str] | No
   <div style="border-top:1px solid #e3e9e6;padding-top:14px"><b style="color:#3d4d48">English</b><br>{en_html}</div>
 </td></tr>
 <tr><td style="background:#f6f8f7;padding:14px 28px;font-size:11px;color:#7d8c87;line-height:1.5">
-  İz · Her mezun bir iz bırakır · İstanbul Üniversitesi İktisat Fakültesi · Yönetim Bilişim Sistemleri<br>
+  İz · Bıraktığın iz, açtığın yol · İstanbul Üniversitesi İktisat Fakültesi · Yönetim Bilişim Sistemleri<br>
   Bu e-posta otomatik gönderildi, yanıtlamayın. · This is an automatic email, please do not reply.
 </td></tr>
 </table></td></tr></table></body></html>"""
@@ -76,7 +76,7 @@ def _layout(title: str, tr_html: str, en_html: str, button: tuple[str, str] | No
 
 def _text(title: str, tr: str, en: str, url: str = "") -> str:
     link = f"\n\n{url}" if url else ""
-    return f"{title}\n\n{tr}{link}\n\n---\nEnglish\n{en}\n\nİz · Her mezun bir iz bırakır"
+    return f"{title}\n\n{tr}{link}\n\n---\nEnglish\n{en}\n\nİz · Bıraktığın iz, açtığın yol"
 
 
 def _p(text: str) -> str:

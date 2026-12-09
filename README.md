@@ -2,7 +2,7 @@
 
 # İz · Alumni Tracking System
 
-> *Her mezun bir iz bırakır.* · *Every graduate leaves a trace.*
+> *Bıraktığın iz, açtığın yol.* · *The trace you leave, the path you open.*
 
 **Live site:** https://alumni-tracking-679i.onrender.com (free hosting: after 15 minutes without visitors the first page takes about a minute to wake up; see [Deployment](#deployment-render--neon)).
 

@@ -16,7 +16,7 @@ How İz (the Alumni Tracking System) looks and speaks: its place under Istanbul 
 
 | | |
 | --- | --- |
-| Name | İz (Turkish for *trace*); slogan "Her mezun bir iz bırakır" / "Every graduate leaves a trace" |
+| Name | İz (Turkish for *trace*); slogan "Bıraktığın iz, açtığın yol" / "The trace you leave, the path you open" |
 | Technical name | Alumni Tracking System (repository, API title, course documents) |
 | Belongs to | İstanbul Üniversitesi → İktisat Fakültesi → Yönetim Bilişim Sistemleri |
 | Course | Web Programming (YBSB3001) |
@@ -48,17 +48,17 @@ The university's corporate identity guide is not public, so the palette is based
 
 <img src="app/static/favicon.svg" width="96" alt="The İz mark: a gold point with two open rings around it" />
 
-The logo is the **mark**, the **name** and the **slogan** with the endorsement line under it. The mark is **"the trace"**: a gold point, the graduate, with two open rings spreading from it, the mark a person leaves behind. It goes with the name *İz* (Turkish for trace) and the slogan **"Her mezun bir iz bırakır"** (*Every graduate leaves a trace*). It is an original geometric drawing, not the university's emblem (see the rule in section 1). It replaced the earlier marks, "the gate and the cap" and "the cap and the climb", on 2026-12-09, when the system got its name.
+The logo is the **mark**, the **name** and the **slogan** with the endorsement line under it. The mark is **"the trace"**: a gold point, the graduate, with two open rings spreading from it, the mark a person leaves behind. It goes with the name *İz* (Turkish for trace) and the slogan **"Bıraktığın iz, açtığın yol"** (*The trace you leave, the path you open*). It is an original geometric drawing, not the university's emblem (see the rule in section 1). It replaced the earlier marks, "the gate and the cap" and "the cap and the climb", on 2026-12-09, when the system got its name.
 
 | Part | Specification |
 | --- | --- |
 | Mark | `app/static/logo-mark.svg` (64 × 64 viewBox, transparent ground, for the dark navbar). A **University Gold** `#d4a64a` point (r 7) at the centre; an inner open ring (r 15) in paper `#e8e2d3` and an outer open ring (r 24) in the same paper at 55 %, both 4/64 stroke with round ends, their openings turned to the upper right. In the navbar at 34 px; it turns a little when the pointer is on the logo (not with reduced motion). |
 | Name | "İz", Source Serif 4, weight 700, 26 px, colour `--text`, 11 px to the right of the mark. Always with the dotted capital İ. |
-| Slogan | "Her mezun bir iz bırakır" (EN: "Every graduate leaves a trace"), Source Serif 4 italic 13 px, `--gold-light`, after a 1 px `--border` hairline. Hidden between 901 and 1280 px, where the navbar links need the room. |
+| Slogan | "Bıraktığın iz, açtığın yol" (EN: "The trace you leave, the path you open"), Source Serif 4 italic 13 px, `--gold-light`, after a 1 px `--border` hairline. Hidden between 901 and 1280 px, where the navbar links need the room. |
 | Endorsement line | "İstanbul Üniversitesi · İktisat Fakültesi · YBS", upper case with 0.1em spacing, `--muted`, IBM Plex Mono; in the navbar shortened to "İÜ · İKTİSAT · YBS", under the slogan (hidden below 420 px). |
 | Favicon | `app/static/favicon.svg`: the mark on a Midnight Ink tile (`#13201d`, 14/64 corners), so it shows on light and dark tab bars. |
-| Email | The header draws the mark with HTML (a paper ring around a gold dot, since mail clients do not show SVG), then "İz" and "HER MEZUN BİR İZ BIRAKIR · İÜ YBS". |
-| Where | Top left of every page, always a link to the home page (`/`). Page titles read "<page> · İz"; the home page "İz · Her mezun bir iz bırakır". |
+| Email | The header draws the mark with HTML (a paper ring around a gold dot, since mail clients do not show SVG), then "İz" and "BIRAKTIĞIN İZ, AÇTIĞIN YOL · İÜ YBS". |
+| Where | Top left of every page, always a link to the home page (`/`). Page titles read "<page> · İz"; the home page "İz · Bıraktığın iz, açtığın yol". |
 
 Do:
 - Keep the mark and the name together; use the slogan where there is room.

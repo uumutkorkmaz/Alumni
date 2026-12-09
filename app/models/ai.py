@@ -9,7 +9,7 @@ import hashlib
 import io
 import json
 import re
-from datetime import datetime
+from datetime import date, datetime
 
 from sqlalchemy import TIMESTAMP, Boolean, ForeignKey, Index, String, Text, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column
@@ -387,3 +387,43 @@ def my_postings(user_id: int) -> list[dict]:
     for r in rows:
         r["deadline"] = r["deadline"].isoformat() if r["deadline"] else None
     return rows
+
+
+# --------------------------------------------------------------------------- what the assistant knows about a page
+def admin_stats() -> dict:
+    """The site's numbers for an admin, without a single name: accounts, registrations, content, AI use."""
+    roles = _rows("SELECT role AS k, COUNT(*) AS n FROM users WHERE status = 'active' GROUP BY role ORDER BY role")
+    status = _rows("SELECT status AS k, COUNT(*) AS n FROM users GROUP BY status ORDER BY status")
+    pending = _rows(
+        "SELECT COUNT(*) FILTER (WHERE email_verified_at IS NOT NULL) AS verified, "
+        "COUNT(*) FILTER (WHERE email_verified_at IS NULL) AS not_verified, "
+        "MIN(created_at)::date AS oldest FROM users WHERE status = 'pending'")[0]
+    apps = _rows("SELECT status AS k, COUNT(*) AS n FROM applications GROUP BY status ORDER BY status")
+    usage = usage_summary()
+    return {
+        "today": date.today().isoformat(),
+        "active_accounts_by_role": {r["k"]: r["n"] for r in roles},
+        "accounts_by_status": {r["k"]: r["n"] for r in status},
+        "pending_registrations": {
+            "ready_to_approve_email_verified": pending["verified"],
+            "waiting_for_email_verification": pending["not_verified"],
+            "oldest_since": pending["oldest"].isoformat() if pending["oldest"] else None,
+        },
+        "open_postings": _rows("SELECT COUNT(*) AS n FROM job_postings WHERE is_active "
+                               "AND (deadline IS NULL OR deadline >= CURRENT_DATE)")[0]["n"],
+        "applications_by_status": {r["k"]: r["n"] for r in apps},
+        "announcements_last_30_days": _rows("SELECT COUNT(*) AS n FROM announcements "
+                                            "WHERE created_at >= CURRENT_DATE - INTERVAL '30 days'")[0]["n"],
+        "ai_use_today": {"people": usage["people_today"],
+                         "requests": sum(f["today"] for f in usage["features"]),
+                         "failed_all_time": sum(f["failed"] for f in usage["features"])},
+    }
+
+
+def member_card(user_id: int) -> dict | None:
+    """Another member's public career card (what /users/<id> shows every member), without name or CV."""
+    p = person(user_id, with_cv=False)
+    if not p or p.get("role") == "admin":
+        return None
+    p.pop("cv_text", None)
+    return p

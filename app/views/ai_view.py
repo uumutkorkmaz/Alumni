@@ -97,6 +97,43 @@ def _ideas(role: str) -> list[str]:
             pick("Yapay zeka kullanımını nereden izlerim?", "Where do I watch the AI usage?")]
 
 
+def _page_ideas(role: str) -> list[list]:
+    """Questions that fit the page the chat is opened on: [[address pattern, [questions]], ...]; the script picks
+    the first pattern that matches location.pathname and shows those questions before the general ones."""
+    if role in ("student", "alumni"):
+        return [
+            [r"^/job-postings/\d+$", [pick("Bu ilan bana uygun mu?", "Does this posting suit me?"),
+                                     pick("Bu ilanın mülakatına nasıl hazırlanırım?", "How do I prepare for this posting's interview?"),
+                                     pick("Ön yazımda neyi öne çıkarmalıyım?", "What should my cover letter stress?")]],
+            [r"^/job-postings/?$", [pick("Bana en uygun 3 ilan hangisi?", "Which 3 postings suit me best?")]],
+            [r"^/me/profile", [pick("Profilimi nasıl güçlendiririm?", "How can I make my profile stronger?"),
+                               pick("CV'mi değerlendirir misin?", "Can you review my CV?")]],
+            [r"^/me/applications", [pick("Başvurularımın durumu ne anlama geliyor?", "What do my applications' statuses mean?"),
+                                    pick("Mülakata nasıl hazırlanırım?", "How do I prepare for an interview?")]],
+            [r"^/me/saved", [pick("Kaydettiğim ilanlardan hangisine önce başvurmalıyım?", "Which saved posting should I apply to first?")]],
+            [r"^/users/\d+$", [pick("Bu kişinin kariyer yolundan ne öğrenebilirim?", "What can I learn from this person's career path?")]],
+            [r"^/announcements/\d+$", [pick("Bu duyuruyu kısaca özetle", "Summarize this announcement briefly")]],
+            [r"^/map", [pick("Mezunlar en çok hangi şehirlerde çalışıyor?", "In which cities do graduates work most?")]],
+        ]
+    if role in ("academic", "staff"):
+        return [
+            [r"^/job-postings/\d+$", [pick("Bu ilana gelen başvurular nasıl?", "How are the applications to this posting?"),
+                                     pick("Bu ilanın açıklamasını nasıl iyileştiririm?", "How can I improve this posting's description?")]],
+            [r"^/announcements", [pick("Kariyer günü için bir duyuru taslağı yazar mısın?", "Can you draft an announcement for a career day?"),
+                                  pick("İyi bir duyuru nasıl yazılır?", "What makes a good announcement?")]],
+            [r"^/me/postings", [pick("Hangi başvurular kararımı bekliyor?", "Which applications are waiting for my decision?")]],
+            [r"^/users/\d+$", [pick("Bu mezunu öğrencilerle nasıl buluşturabilirim?", "How could I bring this graduate together with students?")]],
+        ]
+    return [
+        [r"^/admin/registrations", [pick("Bekleyen kayıtların durumu ne?", "What is the state of the pending registrations?"),
+                                    pick("Bir kaydı neye bakarak onaylamalıyım?", "What should I check before approving a registration?")]],
+        [r"^/admin/ai", [pick("Yapay zeka bugün ne kadar kullanıldı?", "How much was the AI used today?")]],
+        [r"^/admin/users", [pick("Bir kullanıcının rolünü nasıl değiştiririm?", "How do I change a user's role?")]],
+        [r"^/admin", [pick("Sitenin bugünkü durumunu özetle", "Summarize the state of the site today")]],
+        [r"^/announcements", [pick("Bir duyuru taslağı yazar mısın?", "Can you draft an announcement?")]],
+    ]
+
+
 def widget() -> str:
     """The chat assistant at the bottom right, and the shared script of every AI button on the page."""
     if not ai_on():
@@ -104,7 +141,7 @@ def widget() -> str:
     from app.auth import me
 
     user = me()
-    t = _texts() | {"user": user["id"], "ideas": _ideas(user["role"])}
+    t = _texts() | {"user": user["id"], "ideas": _ideas(user["role"]), "page_ideas": _page_ideas(user["role"])}
     if user["role"] in ("academic", "staff"):
         t["hello"] = pick("Merhaba! İlan ve duyuru yazmak, öğrencilere kariyer konusunda yol göstermek ve mezunlarımızın "
                           "nerelerde çalıştığı hakkında sorabilirsiniz.",
@@ -185,6 +222,21 @@ def description_button() -> str:
                  target="#description", small=True)
 
 
+def announcement_draft_button() -> str:
+    """Next to an announcement's text: write or polish it from the title and the notes typed so far."""
+    if not ai_on():
+        return ""
+    return _tool("announce", "/api/ai/announcement-draft", pick("Yapay zeka ile yaz", "Write it with AI"),
+                 target="#content", small=True)
+
+
+def about_draft_button() -> str:
+    """Next to "About you" on /me/profile: a draft from the person's own profile and CV."""
+    if not ai_on():
+        return ""
+    return _tool("about", "/api/ai/about-draft", pick("Yapay zeka ile öner", "Suggest it with AI"), target="#bio", small=True)
+
+
 def _tool(kind: str, url: str, label: str, body: dict | None = None, target: str = "", small: bool = False) -> str:
     size = " btn-sm" if small else ""
     data = f' data-ai-body="{escape(json.dumps(body))}"' if body else ""
@@ -237,7 +289,7 @@ AI_SCRIPT = """
     return box;
   }
   function links(parent, text) {
-    text.split(/(\\/(?:job-postings|announcements|users|me|map)(?:\\/[\\w-]+)*)/).forEach(function (part) {
+    text.split(/(\\/(?:job-postings|announcements|users|me|map|admin|applications)(?:\\/[\\w-]+)*(?:#new)?)/).forEach(function (part) {
       if (!part) return;
       if (/^\\//.test(part)) { var a = el('a', '', part); a.href = part; parent.appendChild(a); }
       else parent.appendChild(document.createTextNode(part));
@@ -264,6 +316,17 @@ AI_SCRIPT = """
       var b = el('div', 'ai-msg ' + (role === 'user' ? 'ai-me' : 'ai-bot'));
       if (role === 'user') b.textContent = text; else b.appendChild(rich(text));
       log.appendChild(b); log.scrollTop = log.scrollHeight; return b;
+    }
+    // Questions for the page that is open come first, then the general ones (four at most).
+    if (ideas && T.page_ideas) {
+      var here = location.pathname, extra = [];
+      T.page_ideas.some(function (pair) { if (new RegExp(pair[0]).test(here)) { extra = pair[1]; return true; } return false; });
+      if (extra.length) {
+        ideas.innerHTML = '';
+        extra.concat(T.ideas.filter(function (q) { return extra.indexOf(q) < 0; })).slice(0, 4).forEach(function (q) {
+          var b = el('button', 'ai-idea', q); b.type = 'button'; ideas.appendChild(b);
+        });
+      }
     }
     history.forEach(function (m) { bubble(m.role, m.content); });
     if (history.length && ideas) ideas.hidden = true;
@@ -300,7 +363,7 @@ AI_SCRIPT = """
       input.value = ''; grow();
       var wait = el('div', 'ai-msg ai-bot ai-wait'); wait.appendChild(el('span', 'ai-dots', ''));
       wait.setAttribute('aria-label', T.thinking); log.appendChild(wait); log.scrollTop = log.scrollHeight;
-      post('/api/ai/chat', { messages: history.slice(-10) }).then(function (data) {
+      post('/api/ai/chat', { messages: history.slice(-10), page: location.pathname }).then(function (data) {
         wait.remove(); history.push({ role: 'assistant', content: data.reply }); save(); bubble('assistant', data.reply);
       }).catch(function (err) {
         wait.remove(); history.pop(); save();
@@ -381,11 +444,28 @@ AI_SCRIPT = """
     draft: function (d, box, btn) {
       var area = document.querySelector(btn.dataset.aiTarget);
       if (area && (!area.value.trim() || confirm(T.replace))) { area.value = d.text; area.style.minHeight = '260px'; area.focus(); }
+    },
+    announce: function (d, box, btn) {
+      var f = btn.form || document, area = f.querySelector(btn.dataset.aiTarget), title = f.querySelector('[name=title]');
+      if (area && (!area.value.trim() || confirm(T.replace))) {
+        area.value = d.text; area.style.minHeight = '220px';
+        if (title && d.title) title.value = d.title;
+        area.focus();
+      }
+    },
+    about: function (d, box, btn) {
+      var area = (btn.form || document).querySelector(btn.dataset.aiTarget);
+      if (area && (!area.value.trim() || confirm(T.replace))) { area.value = d.text; area.focus(); }
+      sources(d, box);
     }
   };
   document.addEventListener('click', function (e) {
     var btn = e.target.closest('[data-ai]'); if (!btn || btn.disabled) return;
     var kind = btn.dataset.ai, body = btn.dataset.aiBody ? JSON.parse(btn.dataset.aiBody) : {};
+    if (kind === 'announce') {
+      var af = btn.form || document, t = af.querySelector('[name=title]'), c = af.querySelector('[name=content]');
+      body.title = t ? t.value : ''; body.notes = c ? c.value : '';
+    }
     if (kind === 'draft') {
       var f = btn.form || document;
       ['title', 'company', 'city', 'employment_type'].forEach(function (k) { var i = f.querySelector('[name=' + k + ']'); body[k] = i ? i.value : ''; });

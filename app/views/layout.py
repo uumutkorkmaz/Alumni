@@ -121,7 +121,9 @@ document.querySelectorAll('[data-views]').forEach(function (group) {
       e.target.querySelectorAll('[data-count]').forEach(countUp);
       io.unobserve(e.target);
     });
-  }, { threshold: 0.15 });
+  // threshold 0: any part on screen is enough. A ratio (it was 0.15) is never reached by a card many
+  // screens tall, such as a long list on a phone, which then stayed invisible.
+  }, { threshold: 0, rootMargin: '0px 0px -6% 0px' });
 
   // Scroll film (home page, desktop only): a frame sequence drawn on a canvas. The scroll position
   // inside the section picks the frame; the shown position eases toward it and two neighbouring frames

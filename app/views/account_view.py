@@ -190,7 +190,12 @@ def _input(key: str, values: dict, errors: dict, hint: str = "", type_: str = "t
     else:
         control = f'<input id="{key}" name="{key}" type="{type_}" value="{value}" />'
     cls = "field" + (" full" if full else "") + (" has-error" if key in errors else "")
-    return f'<div class="{cls}"><label for="{key}">{PROFILE_LABELS[key]}</label>{control}{hint_html}{err}</div>'
+    label = f'<label for="{key}">{PROFILE_LABELS[key]}</label>'
+    if key == "bio":
+        from app.views.ai_view import about_draft_button
+
+        label = f'<div class="label-row">{label}{about_draft_button()}</div>'
+    return f'<div class="{cls}">{label}{control}{hint_html}{err}</div>'
 
 
 def render_me_profile(user: dict, profile: dict, values: dict | None = None, errors: dict | None = None,

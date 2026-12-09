@@ -235,7 +235,7 @@ def _announcement_form(
       <div class="field"><label for="title">Title</label>
         <input id="title" type="text" name="title" value="{value('title')}" maxlength="200" required /></div>
       {author_field}
-      <div class="field full"><label for="content">Content</label>
+      <div class="field full"><div class="label-row"><label for="content">Content</label>{ai_view.announcement_draft_button()}</div>
         <textarea id="content" name="content" rows="7" required>{value('content')}</textarea></div>
       <div class="field full image-field"><label for="image-{'edit' if editing else 'new'}">Photo (optional)</label>
         {current}

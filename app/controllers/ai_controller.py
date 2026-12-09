@@ -4,12 +4,18 @@ from pydantic import BaseModel
 
 from app import i18n, policy
 from app.models import ai as ai_model
-from app.models.user import APPLICANT_ROLES, POSTER_ROLES
+from app.models.user import APPLICANT_ROLES, AUTHOR_ROLES, POSTER_ROLES
 from app.services import ai, assistant
 
 
 class ChatBody(BaseModel):
     messages: list[dict]
+    page: str = ""  # the address of the page the chat was opened on
+
+
+class AnnouncementDraftBody(BaseModel):
+    title: str = ""
+    notes: str = ""
 
 
 class TranslateBody(BaseModel):
@@ -47,6 +53,8 @@ class AIController:
     POST /api/ai/translate                     translate a posting or an announcement (everyone signed in)
     POST /api/ai/posting-draft                 job posting description draft (who may publish postings)
     POST /api/ai/summary/{posting_id}          summary of a posting's applications (its poster, staff, admin)
+    POST /api/ai/announcement-draft            announcement draft from a title and notes (academics, staff, admins)
+    POST /api/ai/about-draft                   the profile's "About you" text from the person's own profile and CV
     GET  /api/ai/status                        on or off, and how many requests are left today
     """
 
@@ -60,6 +68,8 @@ class AIController:
         r("/translate", self.translate, methods=["POST"])
         r("/posting-draft", self.posting_draft, methods=["POST"])
         r("/summary/{posting_id}", self.summary, methods=["POST"])
+        r("/announcement-draft", self.announcement_draft, methods=["POST"])
+        r("/about-draft", self.about_draft, methods=["POST"])
 
     def status(self) -> dict:
         user = policy.actor()
@@ -69,7 +79,7 @@ class AIController:
 
     def chat(self, body: ChatBody):
         user = policy.actor()
-        return _answer(lambda: assistant.chat(user, body.messages))
+        return _answer(lambda: assistant.chat(user, body.messages, body.page))
 
     def match(self, posting_id: int):
         user = policy.actor()
@@ -101,3 +111,13 @@ class AIController:
         if user["role"] not in ("staff", "admin") and p["posted_by_user_id"] != user["id"]:
             raise HTTPException(status_code=403, detail="Only the posting's poster, staff or an admin see this summary")
         return _answer(lambda: assistant.summarize_applications(user, posting_id))
+
+    def announcement_draft(self, body: AnnouncementDraftBody):
+        user = policy.actor()
+        if user["role"] not in AUTHOR_ROLES:
+            raise HTTPException(status_code=403, detail="Only academics, staff and admins publish announcements")
+        return _answer(lambda: assistant.announcement_draft(user, body.model_dump()))
+
+    def about_draft(self):
+        user = policy.actor()
+        return _answer(lambda: assistant.about_draft(user))

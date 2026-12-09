@@ -46,7 +46,8 @@ SCRIPT = """
 (function () {
   var nav = document.querySelector('.site-nav'), btn = nav && nav.querySelector('.nav-toggle');
   if (!btn) return;
-  function set(open) { nav.classList.toggle('is-open', open); btn.setAttribute('aria-expanded', open ? 'true' : 'false'); }
+  function set(open) { nav.classList.toggle('is-open', open); document.documentElement.classList.toggle('nav-locked', open); btn.setAttribute('aria-expanded', open ? 'true' : 'false'); }
+  document.addEventListener('click', function (e) { if (nav.classList.contains('is-open') && !nav.contains(e.target)) set(false); });  // a tap on the dimmed page closes it
   btn.addEventListener('click', function () { set(!nav.classList.contains('is-open')); });
   nav.querySelectorAll('.nav-panel a').forEach(function (a) { a.addEventListener('click', function () { set(false); }); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && nav.classList.contains('is-open')) { set(false); btn.focus(); } });
@@ -62,6 +63,20 @@ document.querySelectorAll('.table-wrap table').forEach(function (table) {
   var heads = Array.prototype.map.call(table.querySelectorAll('thead th'), function (th) { return th.textContent.trim(); });
   table.querySelectorAll('tbody tr').forEach(function (tr) {
     Array.prototype.forEach.call(tr.children, function (td, i) { if (heads[i] && !td.hasAttribute('data-label')) td.setAttribute('data-label', heads[i]); });
+    // Roles for the phone card: the first real cell is the card's head, badge-only cells sit together
+    // under it, forms and long texts take the whole width, the actions close the card.
+    if (tr.querySelector('td.empty')) return;
+    tr.classList.add('rc');
+    var main = false;
+    Array.prototype.forEach.call(tr.children, function (td) {
+      if (td.classList.contains('id') || td.classList.contains('col-actions')) return;
+      var kids = Array.prototype.slice.call(td.children);
+      if (!main) { td.classList.add('cell-main'); main = true; return; }
+      if (kids.length && kids.some(function (k) { return k.classList.contains('badge'); }) &&
+          kids.every(function (k) { return k.classList.contains('badge') || k.classList.contains('sub'); })) { td.classList.add('cell-chip'); return; }
+      if (td.querySelector('form, select, textarea')) { td.classList.add('cell-form'); return; }
+      if (td.textContent.trim().length > 80) td.classList.add('cell-long');
+    });
   });
 });
 // Filter: <input data-filter="id1 id2"> hides the table rows / album cards ([data-filter-item]) of

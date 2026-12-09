@@ -2,6 +2,8 @@
 
 # Alumni Tracking System
 
+**Live site:** https://alumni-tracking-679i.onrender.com (free hosting: after 15 minutes without visitors the first page takes about a minute to wake up; see [Deployment](#deployment-render--neon)).
+
 A backend system to track Management Information Systems (MIS) graduates, built for the Web Programming (YBSB3001) course. Graduates (users), announcements, job postings and applications are managed through HTML pages and a JSON API, stored in PostgreSQL, and the whole system starts with one command: `docker compose up`.
 
 ## Tech Stack
@@ -575,6 +577,7 @@ Registering now has one more step: **the person must open the link in the email*
 | --- | --- |
 | `MAIL_HOST`, `MAIL_PORT` | The SMTP server. Empty `MAIL_HOST` = mails are only written to the log, not sent (the app still works). |
 | `MAIL_USERNAME`, `MAIL_PASSWORD` | SMTP login. **Secret**: only in `.env`, which is never committed. |
+| `MAIL_API_URL` | Optional: send over HTTPS instead of SMTP; for Mailtrap `https://send.api.mailtrap.io/api/send`, with the API token in `MAIL_PASSWORD`. The live site uses it, because Render's free plan blocks the SMTP ports 25, 465 and 587. Empty = SMTP. |
 | `MAIL_FROM` | `Name <address>` the mail comes from. |
 | `MAIL_REDIRECT_TO` | Testing: every mail goes to this one address instead; the subject starts with the real recipient, e.g. `[ayse@example.com] Your account is approved`. |
 | `APP_BASE_URL` | Where the links in the mails point (`http://localhost:8000`). |
@@ -696,7 +699,7 @@ The live site runs for free on two services:
    | --- | --- |
    | `DATABASE_URL` | the Neon connection string from step 1 |
    | `APP_BASE_URL` | `https://<name>.onrender.com` (links in emails) |
-   | `MAIL_HOST`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM`, `MAIL_REDIRECT_TO` | as in [Mailing](#outbound-services-mailing). Mailtrap's demo domain sends only to the account owner, so keep `MAIL_REDIRECT_TO` until a domain of our own is verified in Mailtrap. |
+   | `MAIL_HOST`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM`, `MAIL_REDIRECT_TO` | as in [Mailing](#outbound-services-mailing). `MAIL_API_URL` comes from `render.yaml`: Render's free plan blocks the SMTP ports, so mail goes over Mailtrap's HTTPS API with the same token. Mailtrap's demo domain sends only to the account owner, so keep `MAIL_REDIRECT_TO` until a domain of our own is verified in Mailtrap. |
    | `AI_API_KEY` | the Groq key ([AI assistant](#outbound-services-ai-assistant)) |
 
 3. *Apply*. The first start creates every table (migrations `0001` to `0016`).

@@ -1,0 +1,9 @@
+# Never sent into the image: secrets, local data, git.
+.env
+.git
+.venv
+logs
+uploads
+**/__pycache__
+**/*.pyc
+*.md

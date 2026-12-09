@@ -28,7 +28,7 @@ PUBLIC_EXACT = {
     "/api/health", "/api/login", "/api/logout", "/api/register",
     "/docs", "/docs/oauth2-redirect", "/redoc", "/openapi.json", "/api/swagger", "/hello", "/api/debug/error",
 }
-PUBLIC_PREFIXES = ("/static/", "/hello/", "/sum/", "/dev-login/", "/lang/", "/verify-email")  # dev-login exists only with DEV_LOGIN=1
+PUBLIC_PREFIXES = ("/static/", "/hello/", "/sum/", "/lang/", "/verify-email")
 
 ANY = {"GET", "POST", "PUT", "PATCH", "DELETE"}
 EDITORS = ("academic", "staff", "admin")

@@ -1,7 +1,8 @@
 from fastapi import HTTPException, APIRouter, Form
-from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from app import policy
+from app.download import inline_file
 from app.models import admin as admin_model
 from app.models import registration as registration_model
 from app.views.admin_registration_view import render_registrations
@@ -25,10 +26,10 @@ class AdminRegistrationController:
         return HTMLResponse(render_registrations(
             registration_model.pending_registrations(), done, name, registration_model.rejected_registrations(), error))
 
-    def document(self, user_id: int) -> FileResponse:
+    def document(self, user_id: int) -> Response:
         """The uploaded document, opened in the browser (inline). Gone after the decision."""
-        path, content_type, original_name = registration_model.document_file(user_id)
-        return FileResponse(path, media_type=content_type, filename=original_name, content_disposition_type="inline")
+        content, content_type, original_name = registration_model.document_file(user_id)
+        return inline_file(content, content_type, original_name)
 
     def approve(self, user_id: int, name: str = Form("")) -> RedirectResponse:
         try:

@@ -25,6 +25,7 @@ A backend system to track Management Information Systems (MIS) graduates, built 
 - [Outbound services: Mailing](#outbound-services-mailing) (which emails, email verification, Mailtrap settings)
 - [Outbound services: Maps (OpenStreetMap)](#outbound-services-maps-openstreetmap) (the map of graduates and postings, geocoding)
 - [Outbound services: AI assistant](#outbound-services-ai-assistant) (the career assistant at the bottom right, CV match, drafts, translation, summaries; Groq free tier)
+- [Deployment (Render + Neon)](#deployment-render--neon) (free hosting, `render.yaml`, the first admin)
 - [Project Architecture (MVC)](#project-architecture-mvc)
 - [Troubleshooting](#troubleshooting)
 - [Progress](#progress)
@@ -88,7 +89,6 @@ Configuration and secrets (database user, password, ports) are not hard-coded in
 | `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM`, `MAIL_REDIRECT_TO` | `api` | Outbound email over SMTP (Mailtrap); empty `MAIL_HOST` = only logged. Secrets stay in `.env`. See [Outbound services: Mailing](#outbound-services-mailing). |
 | `APP_BASE_URL` | `api` | Where links in emails point; default `http://localhost:8000`. |
 | `AI_PROVIDER`, `AI_API_KEY`, `AI_MODEL`, `AI_FALLBACK_MODEL`, `AI_BASE_URL`, `AI_DAILY_LIMIT` | `api` | The AI assistant (Groq free tier); empty `AI_API_KEY` = off. The key stays in `.env`. See [Outbound services: AI assistant](#outbound-services-ai-assistant). |
-| `DEV_LOGIN` | `api` | **Temporary.** `1` shows one-click test logins on `/login` ([Admin panel](#test-accounts-and-one-click-login-temporary)). Default `0`; never `1` where others can reach the app. |
 
 > If you add a new variable, add it to both `.env` and `.env.example`. Never commit `.env`.
 > `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB` only take effect when the `pgdata` volume is created for the first time. To apply new values to an existing volume, run `docker compose down -v` (this deletes the stored database data).
@@ -341,7 +341,7 @@ curl http://localhost:8000/api/me                          # 401: no cookie
 curl -b cookies.txt -X POST http://localhost:8000/api/logout
 ```
 
-In Swagger (`/docs`) call `POST /api/login` first; the browser keeps the cookie for the other calls. For quick tests on your own computer there are [one-click test logins](#test-accounts-and-one-click-login-temporary) (`DEV_LOGIN=1`, temporary).
+In Swagger (`/docs`) call `POST /api/login` first; the browser keeps the cookie for the other calls.
 
 **Not built yet:** a CSRF token on the forms (today `SameSite=Lax` cookies and POST-only changes protect them), throttling that survives a restart.
 
@@ -472,9 +472,9 @@ The same through the API (`ApiAdmin` tag): `GET /api/admin/overview`, `GET /api/
 
 **Your own admin account.** The task's "assign admin role to you" was done in the panel on the student's own account (user #21, see the audit log). To sign in with it, give it a password first: `docker compose exec api python -m app.cli set-password --email <your email>`.
 
-### Test accounts and one-click login (temporary)
+### Test accounts and one-click login (removed)
 
-To try every role quickly, `DEV_LOGIN=1` in your `.env` shows **Admin, Akademisyen, Öğrenci, Personel, Mezun** buttons on `/login`; one click signs in as that role's test account, no password. Create the accounts once with `docker compose exec api python -m app.cli create-test-users` (the buttons also create a missing one); remove them with `delete-test-users`. With `DEV_LOGIN=0` (the default in `.env.example`) the route does not exist and the buttons are gone. **This is for testing on your own computer only and will be removed.**
+While the roles were being tried, `DEV_LOGIN=1` showed one-click logins for five test accounts on `/login`. Before going live they were removed: the accounts were deleted, and the route, the buttons and the setting are gone. To try a role now, register an account or create one as an admin.
 
 ## My account
 
@@ -662,6 +662,51 @@ A third outside service: a **large language model** that helps students, graduat
 
 API (signed in; `ApiAI` tag in Swagger): `GET /api/ai/status`, `POST /api/ai/chat` (`{"messages": [...]}`), `POST /api/ai/match/{posting_id}`, `POST /api/ai/cover-letter/{posting_id}`, `POST /api/ai/translate` (`{"kind": "posting" | "announcement", "id": ...}`), `POST /api/ai/posting-draft`, `POST /api/ai/summary/{posting_id}`.
 
+## Deployment (Render + Neon)
+
+The live site runs for free on two services:
+
+- **[Render](https://render.com)** (free web service) builds the `Dockerfile` from this GitHub repository on every push to `main`, serves it with HTTPS on `https://<name>.onrender.com` and starts it with `start.sh` (migrations first).
+- **[Neon](https://neon.tech)** (free PostgreSQL, 0.5 GB, does not expire) holds the database; `DATABASE_URL` points there.
+
+**What the free plan means, and how the app handles it**
+
+| Limit of Render's free plan | What we do |
+| --- | --- |
+| After 15 minutes without visitors the service sleeps; the next visit waits about a minute. | Accepted. An uptime monitor (e.g. UptimeRobot, free) calling `/api/health` every few minutes keeps it awake. |
+| No lasting disk: files written by the app are lost on every restart or sleep. | Uploaded files (CVs, registration documents) are stored **in the database** since migration `0016`. `logs/` is temporary there; Render's own log view shows the output. |
+| Render's own free PostgreSQL is deleted after 30 days. | Not used: the database is on Neon. |
+
+**Files for production**
+
+| File | What it does |
+| --- | --- |
+| `render.yaml` | Render blueprint: a free Docker web service in Frankfurt, health check on `/api/health`, auto deploy from `main`, the non-secret settings. The secrets are marked `sync: false`, so Render asks for them in its panel. |
+| `start.sh` | The image's start command: `alembic upgrade head`, then uvicorn without reload, on Render's `$PORT` (8000 elsewhere), with `--proxy-headers` so the app sees HTTPS and the visitor's address behind the proxy. |
+| `Dockerfile` | One image for both: production by default (`start.sh`); `docker-compose.yml` runs it with `--reload` for local development. |
+| `.dockerignore` | Keeps `.env`, `.git`, `logs/` and `uploads/` out of the image. |
+| `docker-compose.prod.yml` | Not used by Render. Kept for running the app on an own server (VPS) with Coolify: `api` and `db`, no host ports, named volumes. |
+
+**Steps**
+
+1. **Neon**: sign up (GitHub sign-in works), create a project (region Frankfurt, PostgreSQL 16). Copy the connection string **without** `-pooler` in the host name (the direct one): `postgresql://<user>:<password>@<host>/<db>?sslmode=require`.
+2. **Render**: sign up with GitHub, *New → Blueprint*, choose this repository; Render reads `render.yaml`. Fill in the secret values:
+
+   | Variable | Value |
+   | --- | --- |
+   | `DATABASE_URL` | the Neon connection string from step 1 |
+   | `APP_BASE_URL` | `https://<name>.onrender.com` (links in emails) |
+   | `MAIL_HOST`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM`, `MAIL_REDIRECT_TO` | as in [Mailing](#outbound-services-mailing). Mailtrap's demo domain sends only to the account owner, so keep `MAIL_REDIRECT_TO` until a domain of our own is verified in Mailtrap. |
+   | `AI_API_KEY` | the Groq key ([AI assistant](#outbound-services-ai-assistant)) |
+
+3. *Apply*. The first start creates every table (migrations `0001` to `0016`).
+4. **First admin**: Render's free plan has no shell, so run the command from your own computer against the Neon database (the local image has everything it needs):
+   `docker compose run --rm -e DATABASE_URL='<Neon connection string>' -e ADMIN_PASSWORD='…' api python -m app.cli create-admin --name "…" --email …`
+   Optional demo data the same way: `python -m app.database.seed` and `python -m app.cli demo-careers`.
+5. Every push to `main` deploys again; migrations run on each start.
+
+Secrets stay in Render's panel and in the local `.env`, never in git.
+
 ## Project Architecture (MVC)
 
 The project follows the **Model–View–Controller (MVC)** pattern, split into dedicated files/folders under `app/`, with middleware around every request:
@@ -674,7 +719,7 @@ AlumniTrackingSystem/
 │   ├── security.py                              # Password hashing (scrypt) for registration and login
 │   ├── auth.py                                  # Login, logout, sessions, the signed-in user of the request
 │   ├── policy.py                                # Who may do what: used by controllers and views (ddd.md 4.1.3)
-│   ├── devlogin.py                              # TEMPORARY: test accounts and one-click login (DEV_LOGIN=1)
+│   ├── download.py                              # Sends a stored file (CV, registration document) from the database, inline
 │   ├── static/logo-mark.svg                     # The logo mark: the gate and the cap (brand.md §3)
 │   ├── services/                                # Service layer (outbound): notifications.py, mailer.py (SMTP), geocoding.py (OpenStreetMap), ai.py (Groq), assistant.py (the AI features)
 │   ├── i18n.py                                  # TR / EN: translates each finished page into the chosen language
@@ -695,7 +740,6 @@ AlumniTrackingSystem/
 │   │   ├── account_controller.py                # AccountController -> the person's own pages under /me
 │   │   ├── api_account_controller.py            # ApiAccountController -> /api/me/...
 │   │   ├── api_admin_controller.py              # ApiAdminController -> /api/admin/...
-│   │   ├── dev_login_controller.py              # TEMPORARY: POST /dev-login/{role}, only with DEV_LOGIN=1
 │   │   ├── admin_registration_controller.py     # AdminRegistrationController -> /admin/registrations review queue
 │   │   ├── api_register_controller.py           # ApiRegisterController -> /api/register and /api/admin/registrations
 │   │   ├── announcement_controller.py           # AnnouncementController -> HTML pages under /announcements
@@ -757,7 +801,7 @@ AlumniTrackingSystem/
 │   └── templates/                               # Page body of /about (the layout adds navbar and footer)
 │       └── about.html
 ├── logs/                                        # error.logs (git ignored), written by the 5xx guardian
-├── uploads/                                     # registration documents (git ignored, personal data; deleted after review)
+├── uploads/                                     # old local uploads (git ignored); files are in the database since migration 0016
 ├── migrations/                                  # Alembic migrations (database schema)
 │   ├── env.py
 │   ├── script.py.mako
@@ -767,8 +811,12 @@ AlumniTrackingSystem/
 │       ├── 0003_create_applications.py
 │       └── 0004_job_posting_validation_rules.py
 ├── alembic.ini
-├── Dockerfile
-├── docker-compose.yml
+├── Dockerfile                                   # One image: production by default (start.sh)
+├── docker-compose.yml                           # Local development (code mounted, --reload)
+├── docker-compose.prod.yml                      # Production on an own server (Coolify); not used by Render
+├── start.sh                                     # Production start: migrations, then uvicorn
+├── render.yaml                                  # Render blueprint (free web service; database on Neon)
+├── .dockerignore                                # Keeps .env, logs, uploads out of the image
 ├── requirements.txt
 ├── .env                                         # Real values (git ignored)
 ├── .env.example                                 # Template, committed to git
@@ -829,5 +877,6 @@ Work in progress: built incrementally week by week.
 | **User-specific pages** | **Built** ([ddd.md §4.1.6](ddd.md#416-user-specific-pages-my-account), migration `0009`): `/me` overview, career profile, my applications, saved postings, my postings and received applications, my announcements, password and sessions. |
 | **Dynamic navigation** | **Built** ([ddd.md §4.1.5](ddd.md#415-dynamic-navigation-menu-by-role)): the navbar changes with the role (`MENU` in `layout.py`). |
 | **Admin panel** | **Built** ([ddd.md §4.1.4](ddd.md#414-admin-panel), migration `0008`): accounts and roles, suspension, content, sessions, audit log; the admin role was given to the student's account. |
-| **Test accounts and one-click login** | **Temporary**, for trying the roles (`DEV_LOGIN=1`); to be removed. |
+| **Test accounts and one-click login** | **Removed** before going live (2026-12-09): the five test accounts were deleted and the `/dev-login` route, its buttons and the `DEV_LOGIN` setting are gone. |
+| **Deployment** | **Prepared** ([Deployment](#deployment-render--neon)): Render (free web service, `render.yaml`) with the database on Neon; uploaded files moved into the database (migration `0016`) because the free plan has no lasting disk. |
 | **Login, logout and the auth middleware** | **Built** ([ddd.md §4.1.3](ddd.md#413-login-logout-and-the-auth-middleware), migration `0007`): sessions in the database, role rules on every request, the pages show only what each role may do. Still open: a page to end one's own sessions, throttling that survives a restart, CSRF tokens. |

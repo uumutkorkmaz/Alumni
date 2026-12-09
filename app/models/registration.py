@@ -7,10 +7,9 @@ import os
 import re
 import uuid
 from datetime import date, datetime
-from pathlib import Path
 
 from fastapi import HTTPException
-from sqlalchemy import TIMESTAMP, CheckConstraint, ForeignKey, Integer, String, UniqueConstraint, text
+from sqlalchemy import TIMESTAMP, CheckConstraint, ForeignKey, Integer, LargeBinary, String, UniqueConstraint, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -21,8 +20,6 @@ from app.security import hash_password
 # --------------------------------------------------------------------------- settings
 STUDENT_EMAIL_DOMAIN = os.environ.get("STUDENT_EMAIL_DOMAIN", "ogr.iu.edu.tr").lower()
 STAFF_EMAIL_DOMAIN = os.environ.get("STAFF_EMAIL_DOMAIN", "istanbul.edu.tr").lower()
-# uploads/registration/ next to app/: outside app/static, so no URL serves these files.
-UPLOAD_DIR = Path(__file__).resolve().parents[2] / "uploads" / "registration"
 MAX_DOCUMENT_BYTES = 5 * 1024 * 1024
 
 REGISTER_ROLES = ("student", "alumni", "academic", "staff")  # admin cannot register
@@ -127,6 +124,8 @@ class RegistrationDocument(Base):
     size_bytes: Mapped[int] = mapped_column(Integer())
     uploaded_at: Mapped[datetime] = mapped_column(TIMESTAMP(), server_default=text("CURRENT_TIMESTAMP"))
     file_deleted_at: Mapped[datetime | None] = mapped_column(TIMESTAMP())
+    # The file itself (migration 0016); set to NULL with file_deleted_at after the decision.
+    content: Mapped[bytes | None] = mapped_column(LargeBinary(), deferred=True)
 
 
 # --------------------------------------------------------------------------- checks
@@ -275,12 +274,9 @@ def _taken(conn, clean: dict, reapplying_id: int | None = None) -> dict[str, str
     return errors
 
 
-def _store(document: dict) -> tuple[str, Path]:
-    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
-    stored_name = f"{uuid.uuid4().hex}.{document['ext']}"
-    path = UPLOAD_DIR / stored_name
-    path.write_bytes(document["content"])
-    return stored_name, path
+def _stored_name(document: dict) -> str:
+    """A random name for the document (the bytes are in registration_documents.content, migration 0016)."""
+    return f"{uuid.uuid4().hex}.{document['ext']}"
 
 
 def register(clean: dict, document: dict) -> tuple[dict | None, dict[str, str]]:
@@ -305,7 +301,7 @@ def register(clean: dict, document: dict) -> tuple[dict | None, dict[str, str]]:
     if errors:
         return None, errors
 
-    stored_name, path = _store(document)
+    stored_name = _stored_name(document)
     try:
         with get_engine().begin() as conn:
             user = conn.execute(
@@ -322,20 +318,17 @@ def register(clean: dict, document: dict) -> tuple[dict | None, dict[str, str]]:
             ).mappings().one()
             conn.execute(
                 text(
-                    "INSERT INTO registration_documents (user_id, original_name, stored_name, content_type, size_bytes) "
-                    "VALUES (:user_id, :original_name, :stored_name, :content_type, :size)"
+                    "INSERT INTO registration_documents (user_id, original_name, stored_name, content_type, size_bytes, content) "
+                    "VALUES (:user_id, :original_name, :stored_name, :content_type, :size, :content)"
                 ),
                 {"user_id": user["id"], "original_name": document["original_name"],
-                 "stored_name": stored_name, "content_type": document["content_type"], "size": document["size"]},
+                 "stored_name": stored_name, "content_type": document["content_type"], "size": document["size"],
+                 "content": document["content"]},
             )
     except IntegrityError:
         # Someone took the email or number between the check and the insert.
-        path.unlink(missing_ok=True)
         with get_engine().connect() as conn:
             return None, _taken(conn, clean) or {"email": "email_taken"}
-    except Exception:
-        path.unlink(missing_ok=True)
-        raise
     account = dict(user)
     account["created_at"] = account["created_at"].strftime("%Y-%m-%d %H:%M")
     account["application_count"] = 1
@@ -354,7 +347,7 @@ def _send_verification(account: dict) -> None:
 
 def _reapply(user_id: int, clean: dict, document: dict) -> tuple[dict | None, dict[str, str]]:
     """The same account again, with the new details and document: pending, the old reason cleared."""
-    stored_name, path = _store(document)
+    stored_name = _stored_name(document)
     try:
         with get_engine().begin() as conn:
             user = conn.execute(
@@ -376,19 +369,16 @@ def _reapply(user_id: int, clean: dict, document: dict) -> tuple[dict | None, di
             conn.execute(text("DELETE FROM registration_documents WHERE user_id = :id"), {"id": user_id})
             conn.execute(
                 text(
-                    "INSERT INTO registration_documents (user_id, original_name, stored_name, content_type, size_bytes) "
-                    "VALUES (:user_id, :original_name, :stored_name, :content_type, :size)"
+                    "INSERT INTO registration_documents (user_id, original_name, stored_name, content_type, size_bytes, content) "
+                    "VALUES (:user_id, :original_name, :stored_name, :content_type, :size, :content)"
                 ),
                 {"user_id": user_id, "original_name": document["original_name"],
-                 "stored_name": stored_name, "content_type": document["content_type"], "size": document["size"]},
+                 "stored_name": stored_name, "content_type": document["content_type"], "size": document["size"],
+                 "content": document["content"]},
             )
     except IntegrityError:
-        path.unlink(missing_ok=True)
         with get_engine().connect() as conn:
             return None, _taken(conn, clean, reapplying_id=user_id) or {"email": "email_taken"}
-    except Exception:
-        path.unlink(missing_ok=True)
-        raise
     account = dict(user)
     account["created_at"] = account["created_at"].strftime("%Y-%m-%d %H:%M")
     return account, {}
@@ -481,22 +471,21 @@ def pending_count() -> int:
         return conn.execute(text("SELECT COUNT(*) FROM users WHERE status = 'pending'")).scalar_one()
 
 
-def document_file(user_id: int) -> tuple[Path, str, str]:
-    """(path, content type, original name) of a pending registration's document, or 404."""
+def document_file(user_id: int) -> tuple[bytes, str, str]:
+    """(bytes, content type, original name) of a pending registration's document, or 404."""
     with get_engine().connect() as conn:
         row = conn.execute(
             text(
-                "SELECT d.stored_name, d.content_type, d.original_name, d.file_deleted_at "
+                "SELECT d.content, d.content_type, d.original_name, d.file_deleted_at "
                 "FROM registration_documents d WHERE d.user_id = :id"
             ),
             {"id": user_id},
         ).mappings().first()
     if row is None or row["file_deleted_at"] is not None:
         raise HTTPException(status_code=404, detail="Document not found (it is deleted after the review)")
-    path = UPLOAD_DIR / row["stored_name"]
-    if not path.is_file():
+    if row["content"] is None:
         raise HTTPException(status_code=404, detail="Document file is missing")
-    return path, row["content_type"], row["original_name"]
+    return bytes(row["content"]), row["content_type"], row["original_name"]
 
 
 def _decide(user_id: int, status: str, reason: str | None) -> dict:
@@ -522,16 +511,14 @@ def _decide(user_id: int, status: str, reason: str | None) -> dict:
             ),
             {"status": status, "reason": reason, "id": user_id, "reviewer": reviewer["id"] if reviewer else None},
         )
-        stored = conn.execute(
+        # The document is not needed after the decision (KVKK): remove the file, keep the record.
+        conn.execute(
             text(
-                "UPDATE registration_documents SET file_deleted_at = CURRENT_TIMESTAMP "
-                "WHERE user_id = :id AND file_deleted_at IS NULL RETURNING stored_name"
+                "UPDATE registration_documents SET file_deleted_at = CURRENT_TIMESTAMP, content = NULL "
+                "WHERE user_id = :id AND file_deleted_at IS NULL"
             ),
             {"id": user_id},
-        ).scalar_one_or_none()
-    # The document is not needed after the decision (KVKK): remove the file, keep the record.
-    if stored:
-        (UPLOAD_DIR / stored).unlink(missing_ok=True)
+        )
     _send_decision(user_id, status, reason)
     return {"id": user_id, "status": status, "rejection_reason": reason}
 

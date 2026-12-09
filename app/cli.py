@@ -93,26 +93,12 @@ def main() -> int:
     admin.add_argument("--department", default="System administration")
     password = sub.add_parser("set-password", help="give an existing account a (new) password")
     password.add_argument("--email", required=True)
-    sub.add_parser("create-test-users", help="TEMPORARY: one test account per role, for the dev login")
-    sub.add_parser("delete-test-users", help="remove the test accounts")
     sub.add_parser("purge-rejected", help="delete rejected accounts older than 30 days (also runs on its own)")
     sub.add_parser("geocode", help="locate every place on the map now with OpenStreetMap (one a second)")
     sub.add_parser("demo-careers", help="give the seeded demo graduates a city, company and job title, for the map")
     test_mail = sub.add_parser("send-test-mail", help="send one test email with the MAIL_* settings")
     test_mail.add_argument("--to", required=True)
     args = parser.parse_args()
-    if args.command == "create-test-users":
-        from app import devlogin
-
-        for role, user_id in devlogin.create_all():
-            print(f"{role:9} test account #{user_id}")
-        print("Sign in with one click on /login when DEV_LOGIN=1 is in .env.")
-        return 0
-    if args.command == "delete-test-users":
-        from app import devlogin
-
-        print(f"Deleted {devlogin.delete_all()} test account(s).")
-        return 0
     if args.command == "geocode":
         from app.models import geo
         from app.services import geocoding

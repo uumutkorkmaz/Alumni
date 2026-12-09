@@ -3,6 +3,8 @@ name: alumni-fastapi
 services:
   api:
     build: .
+    # Local development: the code is mounted and reloads on every save. Production: docker-compose.prod.yml.
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload", "--no-access-log"]
     ports:
       - "${API_PORT:-8000}:8000"
     volumes:
@@ -10,7 +12,7 @@ services:
       - ./migrations:/code/migrations
       - ./alembic.ini:/code/alembic.ini
       - ./logs:/code/logs
-      # Registration documents (ddd.md 4.1.2): kept outside app/static, ignored by git.
+      # Old uploaded files: migration 0016 copies them into the database (files now live in the rows).
       - ./uploads:/code/uploads
     depends_on:
       db:
@@ -41,7 +43,6 @@ services:
       AI_BASE_URL: ${AI_BASE_URL:-}
       AI_DAILY_LIMIT: ${AI_DAILY_LIMIT:-40}
       SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-0}
-      DEV_LOGIN: ${DEV_LOGIN:-0}
 
   db:
     image: postgres:16

@@ -1,0 +1,53 @@
+# Render blueprint (README: Deployment). The site runs on Render's free plan from the Dockerfile;
+# the database is on Neon (free PostgreSQL), so DATABASE_URL points there.
+# Values with "sync: false" are secrets or per-site settings: Render asks for them in the panel,
+# they are never written here.
+services:
+  - type: web
+    name: alumni-tracking
+    runtime: docker
+    plan: free
+    region: frankfurt
+    branch: main
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: APP_BASE_URL
+        sync: false
+      - key: TZ
+        value: Europe/Istanbul
+      - key: DEBUG_ROUTES
+        value: "0"
+      - key: SESSION_COOKIE_SECURE
+        value: "1"
+      - key: STUDENT_EMAIL_DOMAIN
+        value: ogr.iu.edu.tr
+      - key: STAFF_EMAIL_DOMAIN
+        value: istanbul.edu.tr
+      - key: MAIL_HOST
+        sync: false
+      - key: MAIL_PORT
+        value: "587"
+      - key: MAIL_USERNAME
+        sync: false
+      - key: MAIL_PASSWORD
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      - key: MAIL_REDIRECT_TO
+        sync: false
+      - key: GEOCODER_ENABLED
+        value: "1"
+      - key: AI_PROVIDER
+        value: groq
+      - key: AI_API_KEY
+        sync: false
+      - key: AI_MODEL
+        value: openai/gpt-oss-120b
+      - key: AI_FALLBACK_MODEL
+        value: openai/gpt-oss-20b
+      - key: AI_DAILY_LIMIT
+        value: "40"

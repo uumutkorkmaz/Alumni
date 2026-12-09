@@ -135,12 +135,6 @@ app.include_router(PasswordResetController().router)
 app.include_router(MapController().router)
 app.include_router(AIController().router)
 
-if os.environ.get("DEV_LOGIN") == "1":
-    # TEMPORARY: one-click login as each role's test account, only when DEV_LOGIN=1 in .env (ddd.md 4.1.4).
-    from app.controllers.dev_login_controller import DevLoginController
-
-    app.include_router(DevLoginController().router)
-
 
 @app.get("/", response_class=HTMLResponse)
 def read_root():

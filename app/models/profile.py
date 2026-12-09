@@ -10,13 +10,13 @@ from datetime import date, datetime
 from pathlib import Path
 
 from fastapi import HTTPException
-from sqlalchemy import TIMESTAMP, CheckConstraint, Date, ForeignKey, Index, Integer, String, UniqueConstraint, text
+from sqlalchemy import (TIMESTAMP, CheckConstraint, Date, ForeignKey, Index, Integer, LargeBinary, String,
+                        UniqueConstraint, text)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database.connection import get_engine
 from app.models.base import Base
 
-CV_DIR = Path(__file__).resolve().parents[2] / "uploads" / "cv"
 MAX_CV_BYTES = 5 * 1024 * 1024
 FMT = "%Y-%m-%d %H:%M"
 
@@ -34,6 +34,8 @@ class CvFile(Base):
     uploaded_at: Mapped[datetime] = mapped_column(TIMESTAMP(), server_default=text("CURRENT_TIMESTAMP"))
     # Set when a newer CV replaces it; the file stays while an application still points to it.
     replaced_at: Mapped[datetime | None] = mapped_column(TIMESTAMP())
+    # The PDF itself (migration 0016): the free hosting has no persistent disk.
+    content: Mapped[bytes | None] = mapped_column(LargeBinary(), deferred=True)
 
 
 class Experience(Base):
@@ -293,22 +295,17 @@ def save_cv(user_id: int, filename: str, content: bytes) -> dict:
         raise HTTPException(status_code=422, detail="The CV can be at most 5 MB.")
     if not content.startswith(b"%PDF-"):
         raise HTTPException(status_code=422, detail="The CV must be a PDF file.")
-    CV_DIR.mkdir(parents=True, exist_ok=True)
     stored = f"{secrets.token_hex(16)}.pdf"
-    (CV_DIR / stored).write_bytes(content)
-    try:
-        with get_engine().begin() as conn:
-            conn.execute(
-                text("UPDATE cv_files SET replaced_at = CURRENT_TIMESTAMP WHERE user_id = :id AND replaced_at IS NULL"),
-                {"id": user_id},
-            )
-            conn.execute(
-                text("INSERT INTO cv_files (user_id, original_name, stored_name, size_bytes) VALUES (:id, :o, :s, :b)"),
-                {"id": user_id, "o": _clean_name(filename), "s": stored, "b": len(content)},
-            )
-    except Exception:
-        (CV_DIR / stored).unlink(missing_ok=True)
-        raise
+    with get_engine().begin() as conn:
+        conn.execute(
+            text("UPDATE cv_files SET replaced_at = CURRENT_TIMESTAMP WHERE user_id = :id AND replaced_at IS NULL"),
+            {"id": user_id},
+        )
+        conn.execute(
+            text("INSERT INTO cv_files (user_id, original_name, stored_name, size_bytes, content) "
+                 "VALUES (:id, :o, :s, :b, :c)"),
+            {"id": user_id, "o": _clean_name(filename), "s": stored, "b": len(content), "c": content},
+        )
     _prune(user_id)
     return current_cv(user_id)
 
@@ -323,28 +320,21 @@ def remove_cv(user_id: int) -> None:
 
 
 def _prune(user_id: int) -> None:
-    """Delete replaced CVs that no application points to (row and file)."""
+    """Delete replaced CVs that no application points to (the file is in the row, so it goes too)."""
     with get_engine().begin() as conn:
-        gone = conn.execute(
+        conn.execute(
             text(
                 "DELETE FROM cv_files c WHERE c.user_id = :id AND c.replaced_at IS NOT NULL "
-                "AND NOT EXISTS (SELECT 1 FROM applications a WHERE a.cv_file_id = c.id) RETURNING stored_name"
+                "AND NOT EXISTS (SELECT 1 FROM applications a WHERE a.cv_file_id = c.id)"
             ),
             {"id": user_id},
-        ).scalars().all()
-    for name in gone:
-        (CV_DIR / name).unlink(missing_ok=True)
+        )
 
 
-def delete_user_files(user_id: int) -> list[str]:
-    """The stored names of every CV of a user (the caller deletes them after the user row is gone)."""
-    return [r["stored_name"] for r in _rows("SELECT stored_name FROM cv_files WHERE user_id = :id", id=user_id)]
-
-
-def cv_for_download(cv_id: int, viewer: dict) -> tuple[Path, str]:
-    """(path, file name) of a CV the viewer may read: its owner, staff and admins, and the poster of a
+def cv_for_download(cv_id: int, viewer: dict) -> tuple[bytes, str]:
+    """(PDF bytes, file name) of a CV the viewer may read: its owner, staff and admins, and the poster of a
     posting the CV was sent to. Anyone else gets 404, so a CV's existence is not revealed."""
-    rows = _rows("SELECT user_id, original_name, stored_name FROM cv_files WHERE id = :c", c=cv_id)
+    rows = _rows("SELECT user_id, original_name, content FROM cv_files WHERE id = :c", c=cv_id)
     if not rows:
         raise HTTPException(status_code=404, detail="CV not found")
     cv = rows[0]
@@ -353,7 +343,6 @@ def cv_for_download(cv_id: int, viewer: dict) -> tuple[Path, str]:
         "WHERE a.cv_file_id = :c AND j.posted_by_user_id = :v",
         c=cv_id, v=viewer["id"],
     ))
-    path = CV_DIR / cv["stored_name"]
-    if not allowed or not path.exists():
+    if not allowed or cv["content"] is None:
         raise HTTPException(status_code=404, detail="CV not found")
-    return path, cv["original_name"]
+    return bytes(cv["content"]), cv["original_name"]

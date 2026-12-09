@@ -242,27 +242,11 @@ def partial_update_user(user_id: int, data: UserUpdate) -> dict:
 
 
 def delete_user(user_id: int) -> None:
-    from app.models.profile import CV_DIR, delete_user_files
-    from app.models.registration import UPLOAD_DIR
-
-    cvs = delete_user_files(user_id)  # their rows go with the account (ON DELETE CASCADE)
-
+    # The CVs and the registration document are rows of the user (ON DELETE CASCADE) and carry
+    # their files (migration 0016), so deleting the user removes the files too.
     with get_engine().begin() as conn:
-        # A registration document still on disk goes with the account (its row is removed by
-        # ON DELETE CASCADE; the file is the app's job, ddd.md 4.1.2).
-        stored = conn.execute(
-            text(
-                "SELECT stored_name FROM registration_documents "
-                "WHERE user_id = :id AND file_deleted_at IS NULL"
-            ),
-            {"id": user_id},
-        ).scalar_one_or_none()
         deleted = conn.execute(
             text("DELETE FROM users WHERE id = :id RETURNING id"), {"id": user_id}
         ).first()
     if deleted is None:
         raise HTTPException(status_code=404, detail="User not found")
-    if stored:
-        (UPLOAD_DIR / stored).unlink(missing_ok=True)
-    for name in cvs:
-        (CV_DIR / name).unlink(missing_ok=True)

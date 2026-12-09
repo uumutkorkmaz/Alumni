@@ -976,7 +976,6 @@ TR_TO_EN: dict[str, str] = {
     "Hesabın yok mu?": "No account yet?",
     "Kayıt ol": "Register",
     "Test hesabıyla hızlı giriş": "Quick sign-in with a test account",
-    "Geçici · DEV_LOGIN=1": "Temporary · DEV_LOGIN=1",
     "Tıklayınca şifresiz olarak o rolün test hesabıyla girersin. Denemeler bitince kaldırılacak.":
         "One click signs you in as that role's test account, without a password. It will be removed when testing is over.",
     "Admin": "Admin",

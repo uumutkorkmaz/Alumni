@@ -6,18 +6,16 @@ by role, department, years, skills and experience; a CV's text is read from the 
 email addresses, phone numbers, web links and the person's own name before it is used.
 """
 import hashlib
+import io
 import json
 import re
 from datetime import datetime
-from pathlib import Path
 
 from sqlalchemy import TIMESTAMP, Boolean, ForeignKey, Index, String, Text, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database.connection import get_engine
 from app.models.base import Base
-
-CV_DIR = Path(__file__).resolve().parents[2] / "uploads" / "cv"
 
 
 class AiUsage(Base):
@@ -119,25 +117,27 @@ def scrub(textual: str | None, name: str = "") -> str:
 def cv_text(user_id: int, name: str = "", limit: int = 3500) -> str:
     """The text of the person's current CV (PDF), scrubbed and cut to `limit` characters, or ""."""
     rows = _rows(
-        "SELECT stored_name FROM cv_files WHERE user_id = :id AND replaced_at IS NULL ORDER BY id DESC LIMIT 1", id=user_id
+        "SELECT content FROM cv_files WHERE user_id = :id AND replaced_at IS NULL ORDER BY id DESC LIMIT 1", id=user_id
     )
     if not rows:
         return ""
-    return _pdf_text(CV_DIR / rows[0]["stored_name"], name, limit)
+    return _pdf_text(rows[0]["content"], name, limit)
 
 
 def cv_text_by_id(cv_id: int | None, name: str = "", limit: int = 2500) -> str:
     if not cv_id:
         return ""
-    rows = _rows("SELECT stored_name FROM cv_files WHERE id = :id", id=cv_id)
-    return _pdf_text(CV_DIR / rows[0]["stored_name"], name, limit) if rows else ""
+    rows = _rows("SELECT content FROM cv_files WHERE id = :id", id=cv_id)
+    return _pdf_text(rows[0]["content"], name, limit) if rows else ""
 
 
-def _pdf_text(path: Path, name: str, limit: int) -> str:
+def _pdf_text(content, name: str, limit: int) -> str:
+    if content is None:
+        return ""
     try:
         from pypdf import PdfReader
 
-        reader = PdfReader(str(path))
+        reader = PdfReader(io.BytesIO(bytes(content)))
         raw = "\n".join((page.extract_text() or "") for page in reader.pages[:4])
     except Exception:  # not installed, unreadable or a scanned image: the profile is still used
         return ""

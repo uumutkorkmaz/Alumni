@@ -1,9 +1,10 @@
 from urllib.parse import quote
 
 from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from app import auth, policy
+from app.download import inline_file
 from app.models import account
 from app.models import profile as profile_model
 from app.models import registration as registration_model
@@ -241,7 +242,7 @@ class CvController:
         user = policy.hide_emails([user_model.get_user(user_id)])[0]
         return {"user": user, **profile_model.sections(user_id), "activity": profile_model.activity(user_id)}
 
-    def download(self, cv_id: int) -> FileResponse:
-        path, name = profile_model.cv_for_download(cv_id, policy.actor())
-        return FileResponse(path, media_type="application/pdf", filename=name, content_disposition_type="inline",
-                            headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store"})
+    def download(self, cv_id: int) -> Response:
+        content, name = profile_model.cv_for_download(cv_id, policy.actor())
+        return inline_file(content, "application/pdf", name,
+                           {"X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store"})

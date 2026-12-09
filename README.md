@@ -680,12 +680,29 @@ The live site runs for free on two services:
 | No lasting disk: files written by the app are lost on every restart or sleep. | Uploaded files (CVs, registration documents) are stored **in the database** since migration `0016`. `logs/` is temporary there; Render's own log view shows the output. |
 | Render's own free PostgreSQL is deleted after 30 days. | Not used: the database is on Neon. |
 
+**CI/CD: a machine tries every push, and only green goes live**
+
+```
+git push ──► GitHub Actions (.github/workflows/ci.yml, at most 10 minutes)
+               1. build the Docker image
+               2. start a PostgreSQL database
+               3. run the image (migrations and the first admin run at start)
+               4. /api/health answers 200? the main pages open? the admin can sign in?
+                     │
+          ✔ green tick ──► Render builds the image and puts it live at alumni-tracking-679i.onrender.com
+          ✘ red cross  ──► nothing is deployed; the version that is live stays live
+```
+
+- **CI** (continuous integration): `.github/workflows/ci.yml` runs on every push to `main` and every pull request. The result is the tick or cross next to the commit on GitHub (*Actions* tab for the details and, on failure, the app's log).
+- **CD** (continuous deployment): `render.yaml` has `autoDeployTrigger: checksPass`, so Render deploys a commit only after its checks pass. A broken commit never replaces the working site.
+
 **Files for production**
 
 | File | What it does |
 | --- | --- |
+| `.github/workflows/ci.yml` | The gate (CI): build, database, run, health check, page and login checks on a GitHub machine. |
 | `render.yaml` | Render blueprint: a free Docker web service in Frankfurt, health check on `/api/health`, auto deploy from `main`, the non-secret settings. The secrets are marked `sync: false`, so Render asks for them in its panel. |
-| `start.sh` | The image's start command: `alembic upgrade head`, then uvicorn without reload, on Render's `$PORT` (8000 elsewhere), with `--proxy-headers` so the app sees HTTPS and the visitor's address behind the proxy. |
+| `start.sh` | The image's start command: `alembic upgrade head`, then `python -m app.cli ensure-admin` (the first admin from `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME` if no account has that email; an existing account is never changed), then uvicorn without reload, on Render's `$PORT` (8000 elsewhere), with `--proxy-headers` so the app sees HTTPS and the visitor's address behind the proxy. |
 | `Dockerfile` | One image for both: production by default (`start.sh`); `docker-compose.yml` runs it with `--reload` for local development. |
 | `.dockerignore` | Keeps `.env`, `.git`, `logs/` and `uploads/` out of the image. |
 | `docker-compose.prod.yml` | Not used by Render. Kept for running the app on an own server (VPS) with Coolify: `api` and `db`, no host ports, named volumes. |
@@ -703,10 +720,10 @@ The live site runs for free on two services:
    | `AI_API_KEY` | the Groq key ([AI assistant](#outbound-services-ai-assistant)) |
 
 3. *Apply*. The first start creates every table (migrations `0001` to `0016`).
-4. **First admin**: Render's free plan has no shell, so run the command from your own computer against the Neon database (the local image has everything it needs):
+4. **First admin**: set `ADMIN_EMAIL`, `ADMIN_PASSWORD` and `ADMIN_NAME` in Render's *Environment*; the next start creates the admin if it does not exist (and leaves it alone afterwards). Or, since Render's free plan has no shell, run the command from your own computer against the Neon database:
    `docker compose run --rm -e DATABASE_URL='<Neon connection string>' -e ADMIN_PASSWORD='…' api python -m app.cli create-admin --name "…" --email …`
    Optional demo data the same way: `python -m app.database.seed` and `python -m app.cli demo-careers`.
-5. Every push to `main` deploys again; migrations run on each start.
+5. Every push to `main` is checked by CI and, when green, deployed again; migrations run on each start.
 
 Secrets stay in Render's panel and in the local `.env`, never in git.
 
@@ -818,7 +835,8 @@ AlumniTrackingSystem/
 ├── docker-compose.yml                           # Local development (code mounted, --reload)
 ├── docker-compose.prod.yml                      # Production on an own server (Coolify); not used by Render
 ├── start.sh                                     # Production start: migrations, then uvicorn
-├── render.yaml                                  # Render blueprint (free web service; database on Neon)
+├── render.yaml                                  # Render blueprint (free web service; database on Neon; deploys when CI is green)
+├── .github/workflows/ci.yml                     # CI: build, database, run, /api/health on every push
 ├── .dockerignore                                # Keeps .env, logs, uploads out of the image
 ├── requirements.txt
 ├── .env                                         # Real values (git ignored)

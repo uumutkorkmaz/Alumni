@@ -1,0 +1,71 @@
+# CI: on every push and pull request, a GitHub machine tries the app before anyone else sees it.
+# 1. build the image  2. start a database  3. run the image  4. /api/health must answer 200.
+# Green tick: Render deploys it (render.yaml: autoDeployTrigger: checksPass). Red cross: nothing is deployed.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build-and-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    services:
+      db:
+        image: postgres:16
+        env:
+          POSTGRES_USER: alumni
+          POSTGRES_PASSWORD: alumni
+          POSTGRES_DB: alumni
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U alumni -d alumni"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 1. Build the image
+        run: docker build -t alumni-ci .
+
+      - name: 2-3. Run the image against the database (migrations and the first admin run at start)
+        run: |
+          docker run -d --name app --network host \
+            -e DATABASE_URL=postgresql://alumni:alumni@localhost:5432/alumni \
+            -e PORT=8000 \
+            -e ADMIN_EMAIL=ci-admin@example.com \
+            -e ADMIN_PASSWORD=ci-check-12345 \
+            -e ADMIN_NAME="CI Admin" \
+            alumni-ci
+
+      - name: 4. /api/health answers 200
+        run: |
+          for i in $(seq 1 60); do
+            if curl -fsS http://localhost:8000/api/health; then echo; echo "healthy after ${i}s"; break; fi
+            if [ "$(docker inspect -f '{{.State.Running}}' app)" != "true" ]; then echo "the app stopped"; exit 1; fi
+            sleep 1
+          done
+          curl -fsS http://localhost:8000/api/health > /dev/null
+
+      - name: The main pages open and the admin can sign in
+        run: |
+          for path in / /login /register /about; do
+            code=$(curl -s -o /dev/null -w "%{http_code}" "http://localhost:8000$path")
+            echo "$path -> $code"
+            [ "$code" = "200" ] || exit 1
+          done
+          code=$(curl -s -o /dev/null -w "%{http_code}" -X POST http://localhost:8000/api/login \
+            -H "Content-Type: application/json" \
+            -d '{"email":"ci-admin@example.com","password":"ci-check-12345"}')
+          echo "POST /api/login -> $code"
+          [ "$code" = "200" ]
+
+      - name: App logs (on failure)
+        if: failure()
+        run: docker logs app

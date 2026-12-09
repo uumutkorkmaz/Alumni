@@ -10,6 +10,12 @@ Users that existed before registration have no password; an admin gives them one
 
 The password is asked twice without showing it; for scripts, set ADMIN_PASSWORD (create-admin) or
 NEW_PASSWORD (set-password) in the environment of that one command instead.
+
+On the server the first admin comes from the environment instead (start.sh runs it on every start):
+
+    ADMIN_EMAIL, ADMIN_PASSWORD, ADMIN_NAME  ->  python -m app.cli ensure-admin
+
+It creates the admin only if no account has that email; an existing account is never changed.
 """
 import argparse
 import getpass
@@ -62,6 +68,27 @@ def create_admin(name: str, email: str, department: str) -> int:
     return 0
 
 
+def ensure_admin() -> int:
+    """The admin from ADMIN_EMAIL / ADMIN_PASSWORD / ADMIN_NAME, once. Never stops the start: a problem
+    is printed and the site starts anyway (the admin can still be made with create-admin)."""
+    email = os.environ.get("ADMIN_EMAIL", "").strip().lower()
+    if not email:
+        print("ensure-admin: ADMIN_EMAIL is not set, nothing to do.")
+        return 0
+    with get_engine().connect() as conn:
+        exists = conn.execute(text("SELECT 1 FROM users WHERE lower(email) = :e"), {"e": email}).first()
+    if exists:
+        print("ensure-admin: the admin account already exists, left as it is.")
+        return 0
+    if not os.environ.get("ADMIN_PASSWORD"):
+        print("ensure-admin: ADMIN_PASSWORD is not set, no admin created.")
+        return 0
+    code = create_admin(os.environ.get("ADMIN_NAME", "").strip() or "Administrator", email, "System administration")
+    if code:
+        print("ensure-admin: no admin created (see the reason above).")
+    return 0
+
+
 def set_password(email: str) -> int:
     email = email.strip().lower()
     password = _ask_password("NEW_PASSWORD")
@@ -91,6 +118,7 @@ def main() -> int:
     admin.add_argument("--name", required=True)
     admin.add_argument("--email", required=True)
     admin.add_argument("--department", default="System administration")
+    sub.add_parser("ensure-admin", help="create the admin from ADMIN_EMAIL/ADMIN_PASSWORD/ADMIN_NAME if missing (start.sh)")
     password = sub.add_parser("set-password", help="give an existing account a (new) password")
     password.add_argument("--email", required=True)
     sub.add_parser("purge-rejected", help="delete rejected accounts older than 30 days (also runs on its own)")
@@ -127,6 +155,8 @@ def main() -> int:
 
         print(f"Deleted {purge_rejected()} rejected account(s) older than 30 days.")
         return 0
+    if args.command == "ensure-admin":
+        return ensure_admin()
     if args.command == "create-admin":
         return create_admin(args.name, args.email, args.department)
     if args.command == "set-password":

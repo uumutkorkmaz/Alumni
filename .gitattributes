@@ -1,2 +1,8 @@
 # Shell scripts run inside Linux containers: always LF line endings.
 *.sh text eol=lf
+
+# Binary files: never touch their line endings.
+*.pdf binary
+*.jpg binary
+*.png binary
+*.webp binary
